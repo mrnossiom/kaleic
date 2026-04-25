@@ -24,5 +24,5 @@ trait SubAssign<Rhs = Self> {
 
 #lang_item("NotTrait")
 trait Not {
-	def not_(self: Self) Self;
+	def not(self: Self) Self;
 }
