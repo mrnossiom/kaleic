@@ -271,7 +271,7 @@ impl Parser<'_> {
 		mut parse: impl FnMut(&mut Self) -> Result<T>,
 	) -> Result<Vec<T>> {
 		let mut many = Vec::new();
-		while !self.eat(end) {
+		while !self.check(end) {
 			many.push(parse(self)?);
 		}
 		Ok(many)
@@ -299,7 +299,7 @@ impl Parser<'_> {
 
 impl Parser<'_> {
 	fn parse_root(&mut self) -> Result<Root> {
-		let (attrs, items) = self.parse_module_inner()?;
+		let (attrs, items) = self.parse_module_inner(false)?;
 
 		let mut expanded_items = Vec::new();
 		expanded_items.extend(self.core_libs_import(&attrs));
@@ -516,9 +516,7 @@ impl Parser<'_> {
 
 		let attrs = self.parse_attrs(AttrKind::Next)?;
 
-		let kind = if self.eat_kw(kw::Not) {
-			self.parse_expr_not()?
-		} else if self.eat(Dash) {
+		let kind = if self.eat(Dash) {
 			self.parse_expr_neg()?
 		} else if matches!(self.token.kind, Ident(sym)) {
 			self.parse_expr_access()?
@@ -557,16 +555,6 @@ impl Parser<'_> {
 			span: self.close_span(lo),
 			id: self.make_node_id(),
 		})
-	}
-
-	/// Parse [`ExprKind::Unary`] for [`UnaryOp::Not`]
-	fn parse_expr_not(&mut self) -> Result<ExprKind> {
-		debug_assert_eq!(self.last_token.kind, Bang);
-
-		let expr = Box::new(self.parse_expr()?);
-
-		let op = Spanned::new(UnaryOp::Not, self.last_token.span);
-		Ok(ExprKind::Unary { op, expr })
 	}
 
 	/// Parse [`ExprKind::Unary`] for [`UnaryOp::Minus`]
@@ -709,9 +697,10 @@ impl Parser<'_> {
 		})
 	}
 
-	fn parse_module_inner(&mut self) -> Result<(Vec<Attr>, Vec<Item>)> {
+	fn parse_module_inner(&mut self, inline: bool) -> Result<(Vec<Attr>, Vec<Item>)> {
 		let attrs = self.parse_attrs(AttrKind::Parent)?;
-		let items = self.parse_until(Eof, Parser::parse_item)?;
+		let end = if inline { CloseBrace } else { Eof };
+		let items = self.parse_until(end, Parser::parse_item)?;
 		Ok((attrs, items))
 	}
 
@@ -828,11 +817,11 @@ impl Parser<'_> {
 
 			let submodule = self.module.with_file(name.sym, filepath);
 			let mut parser = Parser::new(self.scx, &file, submodule);
-			let (attrs, items) = parser.parse_module_inner()?;
+			let (attrs, items) = parser.parse_module_inner(false)?;
 			(attrs, items, false)
 		} else {
 			self.expect(OpenBrace)?;
-			let (attrs, items) = self.parse_module_inner()?;
+			let (attrs, items) = self.parse_module_inner(true)?;
 			self.expect(CloseBrace)?;
 			(attrs, items, true)
 		};
@@ -893,6 +882,7 @@ impl Parser<'_> {
 
 		self.expect(OpenBrace)?;
 		let items = self.parse_until(CloseBrace, Parser::parse_item)?;
+		self.expect(CloseBrace)?;
 
 		Ok(ItemKind::ForeignMod { items })
 	}
@@ -957,6 +947,7 @@ impl Parser<'_> {
 
 		self.expect(OpenBrace)?;
 		let members = self.parse_until(CloseBrace, Parser::parse_item)?;
+		self.expect(CloseBrace)?;
 
 		Ok(ItemKind::Trait {
 			name,
@@ -974,6 +965,7 @@ impl Parser<'_> {
 		let trait_ = self.parse_path()?;
 		self.expect(OpenBrace)?;
 		let members = self.parse_until(CloseBrace, Parser::parse_item)?;
+		self.expect(CloseBrace)?;
 
 		Ok(ItemKind::TraitImpl {
 			type_,
@@ -1310,6 +1302,7 @@ impl Parser<'_> {
 		let lo = self.token.span;
 		self.expect(OpenBrace)?;
 		let stmts = self.parse_until(CloseBrace, Self::parse_stmt)?;
+		self.expect(CloseBrace)?;
 
 		Ok(Block {
 			stmts,

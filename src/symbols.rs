@@ -69,7 +69,6 @@ define_symbols! {
 		Match: "match",
 		Mod: "mod",
 		Mut: "mut",
-		Not: "not",
 		Or: "or",
 		Return: "return",
 		Struct: "struct",

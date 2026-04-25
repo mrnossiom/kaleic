@@ -4,12 +4,6 @@ struct never;
 #lang_item("bool_ty")
 struct bool;
 
-for bool impl Not {
-    def not(self: Self) Self {
-        intrinsic::not(self)
-    }
-}
-
 #lang_item("uint_ty")
 struct uint;
 

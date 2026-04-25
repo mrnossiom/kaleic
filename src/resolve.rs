@@ -2,7 +2,7 @@ use rustc_hash::FxHashMap;
 
 use crate::{
 	ast::{self, PathSegment, Visitor, visit},
-	collect::{self, DefId, ModuleId, Namespace, PerNamespace},
+	collect::{DefId, ModuleId, Namespace, PerNamespace},
 	hir,
 	imports::ImportBundle,
 	session::{DcxHandle, SessionCtx},
