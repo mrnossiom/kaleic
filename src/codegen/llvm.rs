@@ -168,7 +168,7 @@ impl CodeGenBackend for Generator<'_, '_> {
 	fn codegen_root(&mut self, hir: &hir::Root) {
 		let type_env = self.tcx.type_env.borrow();
 
-		for item in &hir.items {
+		for item in hir.items.values() {
 			match &item.kind {
 				hir::ItemKind::Function(Function { name, decl, body }) => {
 					let type_env = self.tcx.type_env.borrow();
@@ -203,7 +203,7 @@ impl CodeGenBackend for Generator<'_, '_> {
 				}
 			}
 		}
-		for item in &hir.items {
+		for item in hir.items.values() {
 			match &item.kind {
 				hir::ItemKind::Function(Function { name, decl, body }) => {
 					let TyKind::Fn(decl) = &*type_env[&item.def_id] else {

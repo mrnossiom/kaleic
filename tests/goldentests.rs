@@ -5,8 +5,9 @@ fn ui() -> Result<(), Box<dyn std::error::Error>> {
 	let bless = std::env::var("BLESS").is_ok();
 
 	TestConfig::with_custom_keywords(
-		"target/x86_64-unknown-linux-gnu/debug/kaleic",
+		env!("CARGO_BIN_EXE_kaleic"),
 		"tests/ui",
+		vec!["*".into()],
 		"//@",
 		"args ",
 		"extra_args ",

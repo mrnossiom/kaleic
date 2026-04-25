@@ -10,12 +10,12 @@ use rustc_hash::FxHashMap;
 use crate::{
 	ast::Ident,
 	bug,
-	collect::{DefId, LangItem, ModuleId, Namespace, PerNamespace, TypeLangItem},
+	collect::{DefId, LangItem, ModuleId, Namespace, PerNamespace, ScopedSym, TypeLangItem},
 	hir::{self, ExprId, Visitor, visit},
 	inference::TypeVarId,
 	resolve::Res,
 	session::{ArtefactKind, DcxHandle, ScxHandle, SessionCtx, Span},
-	symbols::{Symbol, sym},
+	symbols::sym,
 };
 
 #[derive(Debug)]
@@ -91,7 +91,7 @@ impl<K: Eq + std::hash::Hash, V> PutMap<K, V> {
 pub(crate) struct TyCtx<'scx> {
 	scx: &'scx SessionCtx,
 
-	pub(crate) name_env: &'scx PerNamespace<FxHashMap<(ModuleId, Symbol), DefId>>,
+	pub(crate) name_env: &'scx PerNamespace<FxHashMap<ScopedSym, DefId>>,
 	lang_items: &'scx FxHashMap<LangItem, DefId>,
 
 	pub(crate) main_fn_id: Put<DefId>,
@@ -120,7 +120,7 @@ impl<'scx> TyCtx<'scx> {
 	#[must_use]
 	pub(crate) fn new(
 		scx: &'scx SessionCtx,
-		name_env: &'scx PerNamespace<FxHashMap<(ModuleId, Symbol), DefId>>,
+		name_env: &'scx PerNamespace<FxHashMap<ScopedSym, DefId>>,
 		lang_items: &'scx FxHashMap<LangItem, DefId>,
 	) -> Self {
 		Self {
@@ -652,7 +652,7 @@ impl visit::Visitor for TypeCollector<'_> {
 }
 
 pub(crate) fn check_entrypoint(tcx: &TyCtx<'_>) {
-	let main_path = (ModuleId::ROOT, sym::main);
+	let main_path = ScopedSym::new(ModuleId::ROOT, sym::main);
 	let Some(def_id) = tcx.name_env[Namespace::Value].get(&main_path) else {
 		let report = errors::no_main_function();
 		tcx.dcx().emit_build(report);

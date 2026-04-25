@@ -1,15 +1,13 @@
 //! AST to HIR lowering logic
 
-use std::{fmt::Write, num::NonZero};
+use std::fmt::Write;
 
 use rustc_hash::FxHashMap;
 
 use crate::{
-	ast,
-	ast::Spanned,
-	collect::{DefId, LangItem},
-	hir,
-	hir::{Path, PathSegment},
+	ast::{self, Spanned},
+	collect::{DefId, LangItem, Mint},
+	hir::{self, Path, PathSegment},
 	pretty_print,
 	resolve::{PartialRes, Res},
 	session::{ArtefactKind, DcxHandle, Diagnostic, DiagnosticCtx, SessionCtx, Span},
@@ -21,18 +19,38 @@ pub(crate) fn lower_root(scx: &SessionCtx, root: &ast::Root) -> hir::Root {
 	let node_id_to_def_id = scx.node_id_to_def_id.borrow();
 	let lang_items = scx.lang_items.borrow();
 
-	let mut l = Lowerer::new(scx, &resolutions, &node_id_to_def_id, &lang_items);
-	let hir = l.lower_root(root);
+	let mut l = Lowerer {
+		scx,
+
+		items: FxHashMap::default(),
+
+		resolutions: &resolutions,
+		node_id_to_def_id: &node_id_to_def_id,
+		lang_items: &lang_items,
+
+		node_id_to_hir_id: FxHashMap::default(),
+		node_id_mint: Mint::default(),
+	};
+	l.lower_root(root);
+
+	let Lowerer {
+		items,
+		node_id_to_hir_id,
+		..
+	} = l;
+
+	let root = hir::Root { items };
 
 	scx.register_artefact(&ArtefactKind::HigherIr(()), |artefact| {
-		write!(artefact, "{hir:#?}")
+		write!(artefact, "{:#?}", &root)
 	});
 	scx.register_artefact(&ArtefactKind::HigherIrPretty(()), |artefact| {
-		pretty_print::pretty_print(&hir, artefact)
+		pretty_print::pretty_print(&root, artefact)
 	});
 
-	scx.node_id_to_hir_id.put(l.node_id_to_hir_id);
-	hir
+	scx.node_id_to_hir_id.put(node_id_to_hir_id);
+
+	root
 }
 
 pub(crate) trait Lower {
@@ -49,32 +67,17 @@ pub(crate) trait Lower {
 pub(crate) struct Lowerer<'scx> {
 	scx: &'scx SessionCtx,
 
+	items: FxHashMap<DefId, hir::Item>,
+
 	resolutions: &'scx FxHashMap<ast::NodeId, PartialRes>,
 	node_id_to_def_id: &'scx FxHashMap<ast::NodeId, DefId>,
 	lang_items: &'scx FxHashMap<LangItem, DefId>,
 
 	node_id_to_hir_id: FxHashMap<ast::NodeId, hir::NodeId>,
-	next_node_id: NonZero<u32>,
+	node_id_mint: Mint<hir::NodeId>,
 }
 
-impl<'scx> Lowerer<'scx> {
-	pub(crate) fn new(
-		scx: &'scx SessionCtx,
-		resolutions: &'scx FxHashMap<ast::NodeId, PartialRes>,
-		node_id_to_def_id: &'scx FxHashMap<ast::NodeId, DefId>,
-		lang_items: &'scx FxHashMap<LangItem, DefId>,
-	) -> Self {
-		Self {
-			scx,
-			resolutions,
-			node_id_to_def_id,
-			lang_items,
-
-			node_id_to_hir_id: FxHashMap::default(),
-			next_node_id: NonZero::new(1).unwrap(),
-		}
-	}
-
+impl Lowerer<'_> {
 	fn lower_opt<O, L: Lower<Out = O>>(&mut self, opt: Option<&L>) -> Option<O> {
 		opt.map(|item| item.lower(self))
 	}
@@ -114,11 +117,8 @@ impl<Out: 'static, T: Lower<Out = Out>> Lower for &T {
 }
 
 impl Lowerer<'_> {
-	/// Mint a new [`hir::NodeId`]
 	fn create_node_id(&mut self) -> hir::NodeId {
-		let node_id = hir::NodeId::new(self.next_node_id);
-		self.next_node_id = self.next_node_id.checked_add(1).unwrap();
-		node_id
+		self.node_id_mint.mint()
 	}
 
 	fn lower_node_id(&mut self, id: ast::NodeId) -> hir::NodeId {
@@ -128,11 +128,12 @@ impl Lowerer<'_> {
 }
 
 impl Lowerer<'_> {
-	fn lower_root(&mut self, ast::Root { attrs, items }: &ast::Root) -> hir::Root {
-		hir::Root {
-			attrs: attrs.iter().map(|attr| self.lower_attr(attr)).collect(),
-			items: items.iter().map(|item| self.lower_item(item)).collect(),
-		}
+	fn lower_root(&mut self, ast::Root { attrs, items }: &ast::Root) {
+		// TODO: lower attrs, find where to put them
+		// attrs.iter().map(|attr| self.lower_attr(attr)).collect();
+		items.iter().for_each(|item| {
+			self.lower_item(item);
+		});
 	}
 
 	fn lower_attr(
@@ -186,12 +187,20 @@ impl Lowerer<'_> {
 			span,
 			id,
 		}: &ast::Item,
-	) -> hir::Item {
-		hir::Item {
-			kind: self.lower_item_kind(kind),
-			span: *span,
-			def_id: self.node_id_to_def_id[id],
-		}
+	) -> DefId {
+		let def_id = self.node_id_to_def_id[id];
+
+		let kind = self.lower_item_kind(kind);
+		self.items.insert(
+			def_id,
+			hir::Item {
+				kind,
+				span: *span,
+				def_id,
+			},
+		);
+
+		def_id
 	}
 
 	fn lower_item_kind(&mut self, kind: &ast::ItemKind) -> hir::ItemKind {
@@ -202,7 +211,7 @@ impl Lowerer<'_> {
 			ast::ItemKind::Module {
 				name,
 				items,
-				inline,
+				inline: _,
 			} => {
 				todo!("need flat hir")
 			}
@@ -287,11 +296,7 @@ impl Lowerer<'_> {
 impl TryFrom<hir::Item> for hir::Item<hir::TraitItemKind> {
 	type Error = Diagnostic;
 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-		let hir::Item {
-			kind,
-			span,
-			def_id: id,
-		} = value;
+		let hir::Item { kind, span, def_id } = value;
 		let kind = match kind {
 			hir::ItemKind::Function(func) => hir::TraitItemKind::Function(func),
 			hir::ItemKind::TypeAlias(ty) => hir::TraitItemKind::TypeAlias(ty),
@@ -300,22 +305,14 @@ impl TryFrom<hir::Item> for hir::Item<hir::TraitItemKind> {
 				return Err(diag);
 			}
 		};
-		Ok(Self {
-			kind,
-			span,
-			def_id: id,
-		})
+		Ok(Self { kind, span, def_id })
 	}
 }
 
 impl TryFrom<hir::Item> for hir::Item<hir::ForeignItemKind> {
 	type Error = Diagnostic;
 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-		let hir::Item {
-			kind,
-			span,
-			def_id: id,
-		} = value;
+		let hir::Item { kind, span, def_id } = value;
 		let kind = if let hir::ItemKind::Function(func) = kind {
 			hir::ForeignItemKind::Function(func)
 		} else {
@@ -323,11 +320,7 @@ impl TryFrom<hir::Item> for hir::Item<hir::ForeignItemKind> {
 			let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
 			return Err(diag);
 		};
-		Ok(Self {
-			kind,
-			span,
-			def_id: id,
-		})
+		Ok(Self { kind, span, def_id })
 	}
 }
 

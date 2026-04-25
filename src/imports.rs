@@ -2,7 +2,7 @@ use rustc_hash::FxHashMap;
 
 use crate::{
 	ast::{self, ImportTreeKind, Visitor, visit},
-	collect::{DefId, ModuleId, PerNamespace},
+	collect::{DefId, ModuleId, PerNamespace, ScopedSym},
 	session::SessionCtx,
 	symbols::{Symbol, kw},
 };
@@ -52,8 +52,8 @@ pub(crate) enum ImportKind {
 struct ImportResolver<'scx> {
 	scx: &'scx SessionCtx,
 
-	name_env: &'scx PerNamespace<FxHashMap<(ModuleId, Symbol), DefId>>,
-	modules: &'scx FxHashMap<(ModuleId, Symbol), ModuleId>,
+	name_env: &'scx PerNamespace<FxHashMap<ScopedSym, DefId>>,
+	modules: &'scx FxHashMap<ScopedSym, ModuleId>,
 
 	import_bundles: FxHashMap<ModuleId, ImportBundle>,
 
@@ -64,7 +64,7 @@ struct ImportResolver<'scx> {
 impl ImportResolver<'_> {
 	fn with_module(&mut self, name: Symbol, f: impl FnOnce(&mut Self)) {
 		let parent = self.current_module;
-		self.current_module = self.modules[&(parent, name)];
+		self.current_module = self.modules[&ScopedSym::new(parent, name)];
 		f(self);
 		self.current_module = parent;
 	}
@@ -111,13 +111,14 @@ impl ImportResolver<'_> {
 				}
 			}
 			ImportTreeKind::Module(name, tree) => {
-				let Some(module_id) = self.modules.get(&(parent_id, name.sym)) else {
+				let Some(module_id) = self.modules.get(&ScopedSym::new(parent_id, name.sym))
+				else {
 					todo!("module doesn't exist {:?}", name)
 				};
 				self.walk_import_tree(*module_id, tree);
 			}
 			ImportTreeKind::Item(name) => {
-				if let Some(module_id) = self.modules.get(&(parent_id, name.sym)) {
+				if let Some(module_id) = self.modules.get(&ScopedSym::new(parent_id, name.sym)) {
 					self.current_imports.push(ImportKind::Module {
 						module_id: *module_id,
 						sym: name.sym,
@@ -144,7 +145,7 @@ impl ImportResolver<'_> {
 				ImportKind::Item { parent_id, sym } => {
 					let bindings = self
 						.name_env
-						.map_all_ns(|this| this.get(&(parent_id, sym)).cloned());
+						.map_all_ns(|this| this.get(&ScopedSym::new(parent_id, sym)).copied());
 					let old = bundle.items.insert(sym, bindings);
 					assert!(old.is_none());
 				}

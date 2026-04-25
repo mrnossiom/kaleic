@@ -1,10 +1,12 @@
-//! **H**igher **IR**
+//! **H**igher (**R**esolved?) **IR**
 
 use std::{fmt, num::NonZero};
 
+use cranelift::codegen::FxHashMap;
+
 use crate::{
 	ast::{BinaryOp, Ident, Spanned, UnaryOp},
-	collect::DefId,
+	collect::{DefId, Mintable},
 	resolve,
 	session::Span,
 	symbols::Symbol,
@@ -17,6 +19,16 @@ use crate::{
 ///  else the lowerer mints a new number.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct NodeId(NonZero<u32>);
+
+impl Mintable for NodeId {
+	type Count = NonZero<u32>;
+	const INIT: Self::Count = NonZero::new(1).unwrap();
+	fn mint(count: &mut Self::Count) -> Self {
+		let id = *count;
+		*count = count.checked_add(1).unwrap();
+		Self(id)
+	}
+}
 
 impl NodeId {
 	pub(crate) fn new(value: NonZero<u32>) -> Self {
@@ -36,8 +48,7 @@ pub(crate) struct ExprId(NodeId);
 
 #[derive(Debug)]
 pub(crate) struct Root {
-	pub(crate) attrs: Vec<Attr>,
-	pub(crate) items: Vec<Item>,
+	pub(crate) items: FxHashMap<DefId, Item>,
 }
 
 #[derive(Debug)]
@@ -415,12 +426,6 @@ pub(crate) mod visit {
 			visit_ident(self, ident);
 		}
 
-		fn visit_items(&mut self, items: &[Item]) {
-			for item in items {
-				self.visit_item(item);
-			}
-		}
-
 		fn visit_trait_items(&mut self, items: &[Item<TraitItemKind>]) {
 			for item in items {
 				self.visit_trait_item(item);
@@ -458,9 +463,10 @@ pub(crate) mod visit {
 		}
 	}
 
-	pub fn visit_root<V: Visitor>(v: &mut V, Root { attrs, items }: &Root) {
-		v.visit_attrs(attrs);
-		v.visit_items(items);
+	pub fn visit_root<V: Visitor>(v: &mut V, Root { items }: &Root) {
+		for item in items.values() {
+			v.visit_item(item);
+		}
 	}
 
 	pub fn visit_attr<V: Visitor>(

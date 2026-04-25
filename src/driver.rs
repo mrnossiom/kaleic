@@ -33,6 +33,7 @@ pub fn pipeline(scx: &SessionCtx) {
 	scx.dcx().check_sane_or_exit();
 
 	collect::collect_root(scx, &ast);
+	// TODO: merge in collect_root?
 	imports::resolve_imports_root(scx, &ast);
 	resolve::resolve_root(scx, &ast);
 	let hir = lowerer::lower_root(scx, &ast);

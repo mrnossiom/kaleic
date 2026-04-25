@@ -3,10 +3,9 @@ use std::{collections::hash_map::Entry, fmt, fmt::Write, num::NonZero, ops};
 use rustc_hash::FxHashMap;
 
 use crate::{
-	ast,
-	ast::{NodeId, Visitor, visit},
+	ast::{self, NodeId, Visitor, visit},
 	attrs::{RegisterLangItem, try_parse_attr},
-	session::{ArtefactKind, DcxHandle, SessionCtx},
+	session::{self, ArtefactKind, DcxHandle, SessionCtx},
 	symbols::{Symbol, sym},
 };
 
@@ -17,10 +16,10 @@ pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 		name_env: PerNamespace::default(),
 		lang_items: FxHashMap::default(),
 		node_id_to_def_id: FxHashMap::default(),
+		extern_imports: FxHashMap::default(),
 		modules: FxHashMap::default(),
 
-		next_local_def_id: NonZero::new(1).unwrap(),
-		next_module_id: NonZero::new(1).unwrap(),
+		def_id_mint: Mint::default(),
 		current_module: ModuleId::ROOT,
 	};
 	collector.visit_root(ast);
@@ -29,9 +28,14 @@ pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 		name_env,
 		lang_items,
 		node_id_to_def_id,
+		extern_imports,
 		modules,
 		..
 	} = collector;
+
+	if !extern_imports.is_empty() {
+		todo!("extern imports")
+	}
 
 	scx.register_artefact(&ArtefactKind::NameEnv(()), |artefact| {
 		writeln!(artefact, "{name_env:#?}")
@@ -43,8 +47,44 @@ pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 	scx.modules.put(modules);
 }
 
+pub(crate) trait Mintable {
+	type Count;
+	const INIT: Self::Count;
+	fn mint(count: &mut Self::Count) -> Self;
+}
+
+#[derive(Debug)]
+pub(crate) struct Mint<T: Mintable>(T::Count);
+
+impl<T: Mintable> Default for Mint<T> {
+	fn default() -> Self {
+		Self(T::INIT)
+	}
+}
+
+impl<T: Mintable> Mint<T> {
+	pub(crate) fn mint(&mut self) -> T {
+		T::mint(&mut self.0)
+	}
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct DefId(NonZero<u32>);
+
+impl DefId {
+	pub(crate) const MODULE_ROOT: Self = Self(NonZero::new(1).unwrap());
+}
+
+impl Mintable for DefId {
+	type Count = NonZero<u32>;
+	const INIT: Self::Count = NonZero::new(2).unwrap();
+
+	fn mint(count: &mut Self::Count) -> Self {
+		let id = *count;
+		*count = count.checked_add(1).unwrap();
+		Self(id)
+	}
+}
 
 impl fmt::Debug for DefId {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -54,11 +94,17 @@ impl fmt::Debug for DefId {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct ModuleId(u32);
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ModuleId(DefId);
 
 impl ModuleId {
-	pub(crate) const ROOT: Self = Self(0);
+	pub(crate) const ROOT: Self = Self(DefId::MODULE_ROOT);
+}
+
+impl fmt::Debug for ModuleId {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		write!(f, "mod#{}", self.0.0)
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,33 +156,50 @@ impl<T> ops::IndexMut<Namespace> for PerNamespace<T> {
 	}
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ScopedSym {
+	pub(crate) scope: ModuleId,
+	pub(crate) symbol: Symbol,
+}
+
+impl ScopedSym {
+	pub(crate) fn new(scope: ModuleId, symbol: Symbol) -> Self {
+		Self { scope, symbol }
+	}
+}
+
+impl fmt::Debug for ScopedSym {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		write!(f, "{:?}/{:?}", self.scope, self.symbol)
+	}
+}
+
 #[derive(Debug)]
 struct Collector<'scx> {
 	scx: &'scx SessionCtx,
 
-	pub(crate) name_env: PerNamespace<FxHashMap<(ModuleId, Symbol), DefId>>,
+	pub(crate) name_env: PerNamespace<FxHashMap<ScopedSym, DefId>>,
 	pub(crate) lang_items: FxHashMap<LangItem, DefId>,
 	pub(crate) node_id_to_def_id: FxHashMap<ast::NodeId, DefId>,
+	/// Map every requested *extern tube* to their place of use
+	pub(crate) extern_imports: FxHashMap<Symbol, Vec<session::Span>>,
 	// TODO: make module resolution flat? intern entire paths?
-	pub(crate) modules: FxHashMap<(ModuleId, Symbol), ModuleId>,
+	pub(crate) modules: FxHashMap<ScopedSym, ModuleId>,
 
-	next_local_def_id: NonZero<u32>,
-	next_module_id: NonZero<u32>,
+	def_id_mint: Mint<DefId>,
 	current_module: ModuleId,
 }
 
 impl Collector<'_> {
 	fn create_def_id(&mut self, ast_id: NodeId) -> DefId {
-		let def_id = DefId(self.next_local_def_id);
-		self.next_local_def_id = self.next_local_def_id.checked_add(1).unwrap();
+		let def_id = self.def_id_mint.mint();
 		self.node_id_to_def_id.insert(ast_id, def_id);
 		def_id
 	}
 
 	fn create_module_id(&mut self, parent: ModuleId, name: Symbol) -> ModuleId {
-		let module_id = ModuleId(self.next_module_id.get());
-		self.next_module_id = self.next_module_id.checked_add(1).unwrap();
-		self.modules.insert((parent, name), module_id);
+		let module_id = ModuleId(self.def_id_mint.mint());
+		self.modules.insert(ScopedSym::new(parent, name), module_id);
 		module_id
 	}
 
@@ -146,7 +209,7 @@ impl Collector<'_> {
 	}
 
 	fn register_def(&mut self, ns: Namespace, def_id: DefId, name: &ast::Ident) {
-		match self.name_env[ns].entry((self.current_module, name.sym)) {
+		match self.name_env[ns].entry(ScopedSym::new(self.current_module, name.sym)) {
 			Entry::Vacant(vacant) => _ = vacant.insert(def_id),
 			Entry::Occupied(occupied) => {
 				let (span1, span2) = todo!(
@@ -192,10 +255,8 @@ impl visit::Visitor for Collector<'_> {
 		}
 
 		match kind {
-			ast::ItemKind::ExternImport { .. } => {
-				todo!(
-					"packages are not yet developed, use \n#path(\"path/to/tube/lib.rs\")\nmod tube_name;"
-				)
+			ast::ItemKind::ExternImport { name } => {
+				self.extern_imports.entry(name.sym).or_default().push(*span);
 			}
 			ast::ItemKind::Import { tree } => {
 				// TODO: register re-exports?

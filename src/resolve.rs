@@ -2,7 +2,7 @@ use rustc_hash::FxHashMap;
 
 use crate::{
 	ast::{self, PathSegment, Visitor, visit},
-	collect::{DefId, ModuleId, Namespace, PerNamespace},
+	collect::{DefId, ModuleId, Namespace, PerNamespace, ScopedSym},
 	hir,
 	imports::ImportBundle,
 	session::{DcxHandle, SessionCtx},
@@ -93,8 +93,8 @@ impl PartialRes {
 struct Resolver<'scx> {
 	scx: &'scx SessionCtx,
 
-	name_env: &'scx PerNamespace<FxHashMap<(ModuleId, Symbol), DefId>>,
-	modules: &'scx FxHashMap<(ModuleId, Symbol), ModuleId>,
+	name_env: &'scx PerNamespace<FxHashMap<ScopedSym, DefId>>,
+	modules: &'scx FxHashMap<ScopedSym, ModuleId>,
 	import_bundles: &'scx FxHashMap<ModuleId, ImportBundle>,
 
 	layers: Vec<(LayerKind, FxHashMap<Symbol, ast::NodeId>)>,
@@ -117,7 +117,7 @@ impl Resolver<'_> {
 
 	fn with_module(&mut self, name: Symbol, f: impl FnOnce(&mut Self)) {
 		let parent = self.current_module;
-		self.current_module = self.modules[&(parent, name)];
+		self.current_module = self.modules[&ScopedSym::new(parent, name)];
 		f(self);
 		self.current_module = parent;
 	}
@@ -217,7 +217,7 @@ impl Resolver<'_> {
 				continue;
 			}
 
-			if let Some(module_id) = self.modules.get(&(search_root, name.sym)) {
+			if let Some(module_id) = self.modules.get(&ScopedSym::new(search_root, name.sym)) {
 				search_root = *module_id;
 				segments_iter.next();
 			} else {
@@ -227,7 +227,8 @@ impl Resolver<'_> {
 
 		let (i, segment) = segments_iter.next().unwrap();
 
-		if let Some(def_res) = self.name_env[ns].get(&(search_root, segment.name.sym)) {
+		if let Some(def_res) = self.name_env[ns].get(&ScopedSym::new(search_root, segment.name.sym))
+		{
 			return Some(PartialRes::new_full(Res::Def(*def_res)));
 		}
 
@@ -242,7 +243,9 @@ impl Resolver<'_> {
 			let glob_candidates = bundle
 				.globs
 				.iter()
-				.filter_map(|module_id| self.name_env[ns].get(&(*module_id, segment.name.sym)))
+				.filter_map(|module_id| {
+					self.name_env[ns].get(&ScopedSym::new(*module_id, segment.name.sym))
+				})
 				.collect::<Vec<_>>();
 
 			match glob_candidates.as_slice() {
