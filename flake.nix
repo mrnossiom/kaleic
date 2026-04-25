@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs?ref=nixos-unstable";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
@@ -21,7 +21,7 @@
       tree-sitter-kalei,
     }:
     let
-      inherit (nixpkgs.lib) genAttrs cleanSource;
+      inherit (nixpkgs.lib) genAttrs;
 
       forAllSystems = genAttrs [
         "x86_64-linux"
@@ -77,7 +77,7 @@
         {
           book = pkgs.stdenv.mkDerivation {
             name = "kaleic-book";
-            src = cleanSource ./docs;
+            src = ./docs;
             nativeBuildInputs = [
               pkgs.mdbook
               lpkgs.mdbook-treesitter
@@ -100,7 +100,7 @@
             rustPlatform.buildRustPackage {
               pname = "kaleic-rust-docs";
               version = "0.0.0";
-              src = cleanSource ./.;
+              src = ./.;
 
               cargoLock = {
                 lockFile = ./Cargo.lock;
@@ -111,14 +111,14 @@
 
               nativeBuildInputs = [
                 pkgs.pkg-config
-                pkgs.llvmPackages_21.llvm.dev
+                pkgs.llvmPackages_23.llvm.dev
               ];
               buildInputs = [
                 pkgs.libffi
                 pkgs.libxml2
               ];
 
-              LLVM_SYS_211_PREFIX = pkgs.llvmPackages_21.llvm.dev;
+              LLVM_SYS_231_PREFIX = pkgs.llvmPackages_23.llvm.dev;
 
               buildPhase = "cargo doc --all --no-deps --document-private-items";
               installPhase = "cp -r target/doc $out";
@@ -141,7 +141,7 @@
         { pkgs, lpkgs }:
         let
           file-rust-toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-          rust-toolchain = file-rust-toolchain.override { extensions = [ "rust-analyzer" ]; };
+          rust-toolchain = file-rust-toolchain.override { extensions = [ "rust-analyzer" "rust-src" ]; };
         in
         {
           default = pkgs.mkShell {
@@ -158,7 +158,7 @@
               wild
 
               # inkwell/llvm deps
-              llvmPackages_21.llvm.dev
+              llvmPackages_23.llvm.dev
               libffi
               libxml2
             ];
@@ -183,9 +183,7 @@
               fi
             '';
 
-            RUST_SRC_PATH = pkgs.rustPlatform.rustLibSrc;
-
-            LLVM_SYS_211_PREFIX = pkgs.llvmPackages_21.llvm.dev;
+            LLVM_SYS_231_PREFIX = pkgs.llvmPackages_23.llvm.dev;
 
             RUST_BACKTRACE = "1";
           };

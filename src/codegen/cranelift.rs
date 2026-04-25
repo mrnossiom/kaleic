@@ -184,7 +184,7 @@ impl<M: Module> Generator<'_, M> {
 
 		generator.codegen_body(decl, body)?;
 
-		generator.builder.finalize();
+		generator.builder.finalize(self.isa.frontend_config());
 
 		context
 			.optimize(self.module.isa(), &mut ControlPlane::default())
@@ -461,7 +461,7 @@ impl FunctionGenerator<'_, '_> {
 				let value = self
 					.builder
 					.ins()
-					.global_value(self.module.isa().pointer_type(), global_value);
+					.symbol_value(self.module.isa().pointer_type(), global_value);
 
 				MaybeValue::Value(value)
 			}
