@@ -394,3 +394,29 @@ Last comma in struct style constructs defines if we should align it
   over_the_limit_zzzzzzzzzzzzzzzzzzz,
 }
 ```
+
+### Structured attributes
+
+Attributes should be part of name resolution. We can use this to define arguments (const?) for intrinsics or meta attributes.
+
+```kalei
+// compiler
+def enum InlineForce { Never, Normal, Always }
+def attr inline(force: InlineForce = .Normal)
+
+// tool
+def attr skip_format;
+
+// metaprogramming
+def attr serde {
+  name: &str,
+  skip: bool,
+}
+```
+
+### Make `Drop` a trait to enforce type system linearity
+
+If something doesn't impl `Drop`, it has to be used in scope.
+The compiler cannot insert `drop` calls at the end of the scope.
+
+Maybe all types derive Drop by default. Can be opted-out with `#derive(!Drop)`.

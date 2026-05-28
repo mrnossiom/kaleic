@@ -1,5 +1,20 @@
 # Effects
 
+Different kinds of effects
+
+- Single-shot vs. multi-shot vs. zero-shot
+
+	N-shot effects tell the number of times the caller is resumed.
+
+	Zero-shot can be effects like failures/panics.
+	The case where the caller resources should be handled (e.g. drop)
+
+- Static vs. continuations
+
+- Tail-resumptive vs. non-/.
+
+Single-shot static tail-resumptive effect is just dependency injection as a language feature.
+
 ## Reading
 
 - [Effekt lang](https://effekt-lang.org/)
@@ -15,6 +30,8 @@
 	Focuses on static effects (i.e. effects that give information at compile time, not attached to the concept of coroutine).
 
 - [Flix lang](https://flix.dev)
+
+- (Paper) [Affect: An Affine Type and Effect System](https://iris-project.org/pdfs/2025-popl-affect.pdf)
 
 ## Samples
 

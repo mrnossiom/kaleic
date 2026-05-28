@@ -1,5 +1,11 @@
 # Attributes
 
+## Reading
+
+- What actually are attributes? - Jana Dönszelmann | EuroRust 2025 [YouTube](https://www.youtube.com/watch?v=zglja1i709Q)
+
+  The part on how they changed and centralized attribute parsing is interesting.
+
 ## Design
 
 - Which character to introduce attribute? `#`, `@`
@@ -7,7 +13,7 @@
   `@` clashes with bindings in `match` arms.
 
 ```kalei
-#attr
+#attr;
 #attr("foo")
 #attr{name = "c"}
 fn item() {
@@ -35,4 +41,6 @@ fn item() {
   Currently, attributes have precedence.
 
   - Do we not have bare attributes? `#foo` is `#foo()`
-  - Do we delimit the attribute?
+  - Do we delimit the attribute? with `;`?
+
+    e.g. `#foo; [1, 2, 3]`
