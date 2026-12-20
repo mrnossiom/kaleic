@@ -5,82 +5,63 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": [
+          "rust-overlay"
+        ]
       },
       "locked": {
-        "lastModified": 1774836508,
-        "narHash": "sha256-TijCWbj3Y0xGCptWpT5jyovL0ZjAJVa9huqHbKVWx+A=",
-        "owner": "mrnossiom",
-        "repo": "mdbook-treesitter",
-        "rev": "dbcb37507119067c2cba0b06f13368b9f01378ff",
-        "type": "github"
+        "lastModified": 1797810735,
+        "narHash": "sha256-91GguB7BILDwJp3wyb5Pbmo6fTaeXfwY/zJHb7KmK5E=",
+        "ref": "refs/heads/main",
+        "rev": "7d3d76f78bc9d3334d44d8b6a1d9462b289f98f8",
+        "revCount": 37,
+        "type": "git",
+        "url": "https://github.com/mrnossiom/mdbook-treesitter"
       },
       "original": {
-        "owner": "mrnossiom",
-        "repo": "mdbook-treesitter",
-        "type": "github"
+        "type": "git",
+        "url": "https://github.com/mrnossiom/mdbook-treesitter"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1794537146,
-        "narHash": "sha256-bTKSclXJAmo9qdxPedTBHUGr8awPr4BrbOoOutJsYIc=",
-        "rev": "d5cc6833999746cffdfe0598f7bc801a57b887a9",
+        "lastModified": 1797460341,
+        "narHash": "sha256-vaHcLEvJYSWZxA8JACbMyoInlrige/XJbC8mJBsitds=",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1119549.d5cc68339997/nixexprs.tar.xz?lastModified=1794537146&rev=d5cc6833999746cffdfe0598f7bc801a57b887a9"
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1143916.23bf3288d87f/nixexprs.tar.zst?lastModified=1797460341&rev=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6"
       },
       "original": {
         "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
+        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
       }
     },
     "root": {
       "inputs": {
         "mdbook-treesitter": "mdbook-treesitter",
         "nixpkgs": "nixpkgs",
-        "rust-overlay": "rust-overlay_2",
+        "rust-overlay": "rust-overlay",
         "tree-sitter-kalei": "tree-sitter-kalei"
       }
     },
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
-          "mdbook-treesitter",
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1774753967,
-        "narHash": "sha256-HpT5fE8JQSbAxolUnw3VgGAo3urVjcrgtB2rtoxURVw=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "405b9b4c2c6c5a2b1d390524ce8a240729f34a96",
-        "type": "github"
+        "lastModified": 1798101307,
+        "narHash": "sha256-haDRG2CRLc/xHMMx4mXyP+V4gugRZKQ7KT8Dy5EJBPM=",
+        "ref": "refs/heads/master",
+        "rev": "1d4d0e1bdcafcbabe88c47b106d403765008b47e",
+        "revCount": 2406,
+        "type": "git",
+        "url": "https://github.com/oxalica/rust-overlay"
       },
       "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "rust-overlay_2": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794733384,
-        "narHash": "sha256-VaXNWDU+9dXckN4BlZbrcYTTd9pIscLeiknbhHX4+lk=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "67f1944c7c99d8dbb57fa3d83043bc0a92cbcc56",
-        "type": "github"
-      },
-      "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
+        "type": "git",
+        "url": "https://github.com/oxalica/rust-overlay"
       }
     },
     "tree-sitter-kalei": {
@@ -92,15 +73,15 @@
       "locked": {
         "lastModified": 1783974485,
         "narHash": "sha256-Wpll25o3K1AnvJhICwae0Ercv+We0rhpN3FVf9KpNEk=",
-        "owner": "mrnossiom",
-        "repo": "tree-sitter-kalei",
+        "ref": "refs/heads/main",
         "rev": "5d319ae81daa223e522aa2c4a04d1c2b90c2ed72",
-        "type": "github"
+        "revCount": 12,
+        "type": "git",
+        "url": "https://github.com/mrnossiom/tree-sitter-kalei"
       },
       "original": {
-        "owner": "mrnossiom",
-        "repo": "tree-sitter-kalei",
-        "type": "github"
+        "type": "git",
+        "url": "https://github.com/mrnossiom/tree-sitter-kalei"
       }
     }
   },

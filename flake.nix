@@ -1,14 +1,15 @@
 {
   inputs = {
-    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
+    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
 
-    rust-overlay.url = "github:oxalica/rust-overlay";
+    rust-overlay.url = "git+https://github.com/oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
 
-    mdbook-treesitter.url = "github:mrnossiom/mdbook-treesitter";
+    mdbook-treesitter.url = "git+https://github.com/mrnossiom/mdbook-treesitter";
     mdbook-treesitter.inputs.nixpkgs.follows = "nixpkgs";
+    mdbook-treesitter.inputs.rust-overlay.follows = "rust-overlay";
 
-    tree-sitter-kalei.url = "github:mrnossiom/tree-sitter-kalei";
+    tree-sitter-kalei.url = "git+https://github.com/mrnossiom/tree-sitter-kalei";
     tree-sitter-kalei.inputs.nixpkgs.follows = "nixpkgs";
   };
 
