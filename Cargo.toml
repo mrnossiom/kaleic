@@ -4,7 +4,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-ariadne = { version = "0.6", features = ["concolor", "auto-color"] }
+ariadne = { version = "0.7", features = ["concolor", "auto-color"] }
 bumpalo = "3"
 clap = { version = "4", features = ["derive"] }
 parking_lot = "0.13"
@@ -28,7 +28,7 @@ goldentests = "1"
 insta = "1"
 
 [patch.crates-io]
-ariadne = { git = "https://github.com/mrnossiom/ariadne", branch = "expose-report-fields" }
+ariadne = { git = "https://codeberg.org/wiro/ariadne", branch = "expose-report-fields" }
 
 [features]
 # default = ["backend-cranelift"]

@@ -81,8 +81,8 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "ariadne"
-version = "0.6.0"
-source = "git+https://github.com/mrnossiom/ariadne?branch=expose-report-fields#9c9f712ae6ee5796b6e062f96563a3171753f7a9"
+version = "0.7.0"
+source = "git+https://codeberg.org/wiro/ariadne?branch=expose-report-fields#6688d17a5b826c3be0f088fad6c688b38e63accf"
 dependencies = [
  "concolor",
  "strip-ansi-escapes",
