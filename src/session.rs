@@ -230,7 +230,6 @@ impl DiagnosticCtx {
 			}
 		}
 
-		#[cfg(feature = "debug")]
 		eprintln!("error was emitted here: {}", diag.loc);
 	}
 
@@ -343,7 +342,6 @@ impl Default for Options {
 #[derive(Debug)]
 pub(crate) struct Diagnostic {
 	report: Box<Report>,
-	#[cfg(feature = "debug")]
 	loc: &'static std::panic::Location<'static>,
 }
 
@@ -354,7 +352,6 @@ impl Diagnostic {
 		let config = Config::new().with_index_type(IndexType::Byte);
 		Self {
 			report: Box::new(report.with_config(config).finish()),
-			#[cfg(feature = "debug")]
 			loc: std::panic::Location::caller(),
 		}
 	}

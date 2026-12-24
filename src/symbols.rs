@@ -155,7 +155,6 @@ impl string_interner::Symbol for Symbol {
 
 impl fmt::Debug for Symbol {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		#[cfg(feature = "debug")]
 		let interned = INTERNER.with(|i| {
 			i.get().map_or(Ok(false), |i| {
 				i.read().resolve(*self).map_or(Ok(false), |str| {
@@ -167,8 +166,6 @@ impl fmt::Debug for Symbol {
 				})
 			})
 		})?;
-		#[cfg(not(feature = "debug"))]
-		let interned = false;
 
 		if !interned {
 			write!(f, "sym#{:?}", self.to_usize())?;
@@ -178,16 +175,12 @@ impl fmt::Debug for Symbol {
 	}
 }
 
-#[cfg(feature = "debug")]
 thread_local! {
 	static INTERNER: std::sync::OnceLock<std::sync::Arc<RwLock<StringInterner<StringBackend<Symbol>>>>> = std::sync::OnceLock::default();
 }
 
 pub(crate) struct SymbolInterner {
-	#[cfg(feature = "debug")]
 	inner: std::sync::Arc<RwLock<StringInterner<StringBackend<Symbol>>>>,
-	#[cfg(not(feature = "debug"))]
-	inner: RwLock<StringInterner<StringBackend<Symbol>>>,
 }
 
 impl fmt::Debug for SymbolInterner {
@@ -199,13 +192,8 @@ impl fmt::Debug for SymbolInterner {
 impl Default for SymbolInterner {
 	fn default() -> Self {
 		let interner = StringInterner::from_iter(SYMBOLS);
-		let inner = RwLock::new(interner);
-		#[cfg(feature = "debug")]
-		let inner = {
-			let inner = std::sync::Arc::new(inner);
-			_ = INTERNER.with(|i| i.set(inner.clone()));
-			inner
-		};
+		let inner = std::sync::Arc::new(RwLock::new(interner));
+		_ = INTERNER.with(|i| i.set(inner.clone()));
 		Self { inner }
 	}
 }

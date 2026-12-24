@@ -34,8 +34,6 @@ ariadne = { git = "https://codeberg.org/wiro/ariadne", branch = "expose-report-f
 # default = ["backend-cranelift"]
 default = ["backend-llvm", "backend-cranelift"]
 
-debug = []
-
 backend-llvm = ["dep:inkwell"]
 backend-cranelift = [
   "dep:cranelift",
