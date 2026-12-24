@@ -1,0 +1,20 @@
+[[language]]
+name = "kalei"
+scope = "source.kalei"
+file-types = ["kl"]
+injection-regex = "kalei"
+indent = { tab-width = 4, unit = "    " }
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+
+[[grammar]]
+name = "kalei"
+source = { git = "https://github.com/mrnossiom/tree-sitter-kalei", rev = "grammar" }
+
+[language-server.rust-analyzer.config]
+command = "clippy"
+check.ignore = [
+  "dead_code",
+
+  "clippy::todo",
+]
