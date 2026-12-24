@@ -224,9 +224,10 @@ impl<M: Module> CodeGenBackend for Generator<'_, M> {
 					function_ids.insert(item.def_id, func_id);
 				}
 				hir::ItemKind::ForeignMod { items } => {
-					for item in items {
+					for item_id in items {
+						let item = hir.items.get(item_id).unwrap();
 						match &item.kind {
-							hir::ForeignItemKind::Function(Function { name, decl, body }) => {
+							hir::ItemKind::Function(Function { name, decl, body }) => {
 								let TyKind::Fn(decl) = &*type_env[&item.def_id] else {
 									todo!()
 								};
@@ -235,6 +236,7 @@ impl<M: Module> CodeGenBackend for Generator<'_, M> {
 									.declare_func(name.sym, item.def_id, decl, Linkage::Import)
 									.unwrap();
 							}
+							_ => panic!(),
 						}
 					}
 				}

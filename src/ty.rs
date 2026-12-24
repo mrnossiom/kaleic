@@ -601,7 +601,7 @@ impl visit::Visitor for TypeCollector<'_> {
 					.or_default()
 					.push(trait_def_id);
 
-				self.visit_trait_items(members);
+				// self.visit_trait_items(members);
 			}
 
 			hir::ItemKind::TypeAlias(hir::TypeAlias { name, alias }) => {
@@ -615,40 +615,40 @@ impl visit::Visitor for TypeCollector<'_> {
 				self.register_ty(*def_id, ty);
 			}
 
-			hir::ItemKind::ForeignMod { items } => self.visit_foreign_items(items),
+			hir::ItemKind::ForeignMod { .. } => {} // self.visit_foreign_items(items),
 		}
 	}
 
-	fn visit_trait_item(
-		&mut self,
-		hir::Item { kind, span, def_id }: &hir::Item<hir::TraitItemKind>,
-	) {
-		todo!()
-	}
+	// fn visit_trait_item(
+	// 	&mut self,
+	// 	hir::Item { kind, span, def_id }: &hir::Item<hir::TraitItemKind>,
+	// ) {
+	// 	todo!()
+	// }
 
-	fn visit_foreign_item(
-		&mut self,
-		hir::Item { kind, span, def_id }: &hir::Item<hir::ForeignItemKind>,
-	) {
-		match kind {
-			hir::ForeignItemKind::Function(hir::Function { name, decl, body }) => {
-				let fn_decl = FnDecl {
-					inputs: decl
-						.params
-						.iter()
-						.map(|hir::Param { name, ty, id }| Param {
-							name: *name,
-							ty: Rc::new(self.lower_ty(ty)),
-							id: *id,
-						})
-						.collect(),
-					output: Rc::new(self.lower_ty(&decl.ret)),
-				};
+	// fn visit_foreign_item(
+	// 	&mut self,
+	// 	hir::Item { kind, span, def_id }: &hir::Item<hir::ForeignItemKind>,
+	// ) {
+	// 	match kind {
+	// 		hir::ForeignItemKind::Function(hir::Function { name, decl, body }) => {
+	// 			let fn_decl = FnDecl {
+	// 				inputs: decl
+	// 					.params
+	// 					.iter()
+	// 					.map(|hir::Param { name, ty, id }| Param {
+	// 						name: *name,
+	// 						ty: Rc::new(self.lower_ty(ty)),
+	// 						id: *id,
+	// 					})
+	// 					.collect(),
+	// 				output: Rc::new(self.lower_ty(&decl.ret)),
+	// 			};
 
-				self.register_ty(*def_id, TyKind::Fn(fn_decl));
-			}
-		}
-	}
+	// 			self.register_ty(*def_id, TyKind::Fn(fn_decl));
+	// 		}
+	// 	}
+	// }
 }
 
 pub(crate) fn check_entrypoint(tcx: &TyCtx<'_>) {

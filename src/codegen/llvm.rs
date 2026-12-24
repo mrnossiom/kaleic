@@ -180,16 +180,18 @@ impl CodeGenBackend for Generator<'_, '_> {
 					self.function_ids.insert(item.def_id, func_id);
 				}
 				hir::ItemKind::ForeignMod { items } => {
-					for item in items {
+					for item_id in items {
+						let item = hir.items.get(item_id).unwrap();
 						match &item.kind {
-							hir::ForeignItemKind::Function(Function { name, decl, body }) => {
-								let TyKind::Fn(decl) = &*type_env[&item.def_id] else {
+							hir::ItemKind::Function(Function { name, decl, body }) => {
+								let TyKind::Fn(decl) = &*type_env[item_id] else {
 									todo!()
 								};
 
 								let func_id = self.declare_func(name.sym, decl).unwrap();
-								self.function_ids.insert(item.def_id, func_id);
+								self.function_ids.insert(*item_id, func_id);
 							}
+							_ => todo!(),
 						}
 					}
 				}

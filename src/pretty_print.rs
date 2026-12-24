@@ -598,11 +598,14 @@ mod hir_pp {
 
 	impl PrettyPrint for hir::Root {
 		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-			let Self { attrs, items } = &self;
-			if !attrs.is_empty() {
-				pp!(f, [attrs, '\n'], '\n')?;
-			}
-			pp!(f, [items, '\n'])
+			let Self {
+				// attrs,
+				items,
+			} = &self;
+			// if !attrs.is_empty() {
+			// 	pp!(f, [attrs, '\n'], '\n')?;
+			// }
+			pp!(f, [items.values(), '\n'])
 		}
 	}
 
@@ -646,7 +649,13 @@ mod hir_pp {
 			match &self {
 				Self::Function(func) => func.pprint(f),
 				Self::ForeignMod { items } => {
-					pp!(f, "unsafe extern {", { ['\n', items] }, '\n', "}")
+					pp!(
+						f,
+						"unsafe extern {",
+						// { ['\n', items] },
+						'\n',
+						"}"
+					)
 				}
 
 				Self::TypeAlias(ty) => ty.pprint(f),
@@ -689,7 +698,7 @@ mod hir_pp {
 					pp!(f, "trait ", (name), (generics), " {")?;
 					f.with_indent(|f| {
 						for item in members {
-							item.pprint(f)?;
+							// item.pprint(f)?;
 						}
 						Ok(())
 					})?;
@@ -706,7 +715,7 @@ mod hir_pp {
 					" for ",
 					(type_),
 					" {",
-					{ ['\n', members] },
+					// { ['\n', members] },
 					'\n',
 					"}"
 				),
@@ -714,22 +723,22 @@ mod hir_pp {
 		}
 	}
 
-	impl PrettyPrint for hir::TraitItemKind {
-		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-			match self {
-				Self::Function(func) => func.pprint(f),
-				Self::TypeAlias(alias) => alias.pprint(f),
-			}
-		}
-	}
+	// impl PrettyPrint for hir::TraitItemKind {
+	// 	fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
+	// 		match self {
+	// 			Self::Function(func) => func.pprint(f),
+	// 			Self::TypeAlias(alias) => alias.pprint(f),
+	// 		}
+	// 	}
+	// }
 
-	impl PrettyPrint for hir::ForeignItemKind {
-		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-			match self {
-				Self::Function(func) => func.pprint(f),
-			}
-		}
-	}
+	// impl PrettyPrint for hir::ForeignItemKind {
+	// 	fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
+	// 		match self {
+	// 			Self::Function(func) => func.pprint(f),
+	// 		}
+	// 	}
+	// }
 
 	impl PrettyPrint for hir::Function {
 		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {

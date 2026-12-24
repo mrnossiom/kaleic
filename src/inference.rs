@@ -229,18 +229,11 @@ impl Visitor for InferVisitor<'_> {
 				self.tcx.typeck_results.put_key(*def_id, function_expr_tys);
 			}
 
-			hir::ItemKind::ForeignMod { items } => self.visit_foreign_items(items),
-
-			hir::ItemKind::Trait {
-				name,
-				generics,
-				members,
-			} => todo!(),
-			hir::ItemKind::TraitImpl {
-				type_,
-				trait_,
-				members,
-			} => todo!(),
+			hir::ItemKind::ForeignMod { .. }
+			| hir::ItemKind::Trait { .. }
+			| hir::ItemKind::TraitImpl { .. } => {
+				// do nothing, all items are now at the top-level
+			}
 
 			hir::ItemKind::Struct(_) | hir::ItemKind::Enum(_) | hir::ItemKind::TypeAlias(_) => {
 				// TODO: do nothing?

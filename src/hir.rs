@@ -99,16 +99,16 @@ pub(crate) enum ItemKind {
 	Trait {
 		name: Ident,
 		generics: Generics,
-		members: Vec<Item<TraitItemKind>>,
+		members: Vec<DefId>,
 	},
 	TraitImpl {
 		type_: Path,
 		trait_: Path,
-		members: Vec<Item<TraitItemKind>>,
+		members: Vec<DefId>,
 	},
 
 	ForeignMod {
-		items: Vec<Item<ForeignItemKind>>,
+		items: Vec<DefId>,
 	},
 }
 
@@ -183,16 +183,16 @@ pub(crate) struct Variant {
 	pub(crate) span: Span,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) enum TraitItemKind {
-	TypeAlias(TypeAlias),
-	Function(Function),
-}
+// #[derive(Debug, Clone)]
+// pub(crate) enum TraitItemKind {
+// 	TypeAlias(TypeAlias),
+// 	Function(Function),
+// }
 
-#[derive(Debug, Clone)]
-pub(crate) enum ForeignItemKind {
-	Function(Function),
-}
+// #[derive(Debug, Clone)]
+// pub(crate) enum ForeignItemKind {
+// 	Function(Function),
+// }
 
 #[derive(Debug, Clone)]
 pub(crate) struct FieldDef {
@@ -366,13 +366,13 @@ pub(crate) mod visit {
 			visit_item(self, item);
 		}
 
-		fn visit_trait_item(&mut self, item: &Item<TraitItemKind>) {
-			visit_trait_item(self, item);
-		}
+		// fn visit_trait_item(&mut self, item: &Item<TraitItemKind>) {
+		// 	visit_trait_item(self, item);
+		// }
 
-		fn visit_foreign_item(&mut self, item: &Item<ForeignItemKind>) {
-			visit_foreign_item(self, item);
-		}
+		// fn visit_foreign_item(&mut self, item: &Item<ForeignItemKind>) {
+		// 	visit_foreign_item(self, item);
+		// }
 
 		fn visit_expr(&mut self, expr: &Expr) {
 			visit_expr(self, expr);
@@ -426,17 +426,17 @@ pub(crate) mod visit {
 			visit_ident(self, ident);
 		}
 
-		fn visit_trait_items(&mut self, items: &[Item<TraitItemKind>]) {
-			for item in items {
-				self.visit_trait_item(item);
-			}
-		}
+		// fn visit_trait_items(&mut self, items: &[Item<TraitItemKind>]) {
+		// 	for item in items {
+		// 		self.visit_trait_item(item);
+		// 	}
+		// }
 
-		fn visit_foreign_items(&mut self, items: &[Item<ForeignItemKind>]) {
-			for item in items {
-				self.visit_foreign_item(item);
-			}
-		}
+		// fn visit_foreign_items(&mut self, items: &[Item<ForeignItemKind>]) {
+		// 	for item in items {
+		// 		self.visit_foreign_item(item);
+		// 	}
+		// }
 
 		fn visit_stmts(&mut self, stmts: &[Stmt]) {
 			for stmt in stmts {
@@ -532,7 +532,7 @@ pub(crate) mod visit {
 			} => {
 				v.visit_ident(name);
 				v.visit_generics(generics);
-				v.visit_trait_items(members);
+				// v.visit_trait_items(members);
 			}
 			ItemKind::TraitImpl {
 				type_,
@@ -541,45 +541,45 @@ pub(crate) mod visit {
 			} => {
 				v.visit_path(type_);
 				v.visit_path(trait_);
-				v.visit_trait_items(members);
+				// v.visit_trait_items(members);
 			}
 			ItemKind::ForeignMod { items } => {
-				v.visit_foreign_items(items);
+				// v.visit_foreign_items(items);
 			}
 		}
 	}
 
-	pub fn visit_trait_item<V: Visitor>(
-		v: &mut V,
-		Item {
-			kind,
-			span: _,
-			def_id: _,
-		}: &Item<TraitItemKind>,
-	) {
-		match kind {
-			TraitItemKind::TypeAlias(TypeAlias { name, alias }) => {
-				v.visit_ident(name);
-				if let Some(ty) = alias {
-					v.visit_ty(ty);
-				}
-			}
-			TraitItemKind::Function(func) => visit_function(v, func),
-		}
-	}
+	// pub fn visit_trait_item<V: Visitor>(
+	// 	v: &mut V,
+	// 	Item {
+	// 		kind,
+	// 		span: _,
+	// 		def_id: _,
+	// 	}: &Item<TraitItemKind>,
+	// ) {
+	// 	match kind {
+	// 		TraitItemKind::TypeAlias(TypeAlias { name, alias }) => {
+	// 			v.visit_ident(name);
+	// 			if let Some(ty) = alias {
+	// 				v.visit_ty(ty);
+	// 			}
+	// 		}
+	// 		TraitItemKind::Function(func) => visit_function(v, func),
+	// 	}
+	// }
 
-	pub fn visit_foreign_item<V: Visitor>(
-		v: &mut V,
-		Item {
-			kind,
-			span: _,
-			def_id: _,
-		}: &Item<ForeignItemKind>,
-	) {
-		match kind {
-			ForeignItemKind::Function(func) => visit_function(v, func),
-		}
-	}
+	// pub fn visit_foreign_item<V: Visitor>(
+	// 	v: &mut V,
+	// 	Item {
+	// 		kind,
+	// 		span: _,
+	// 		def_id: _,
+	// 	}: &Item<ForeignItemKind>,
+	// ) {
+	// 	match kind {
+	// 		ForeignItemKind::Function(func) => visit_function(v, func),
+	// 	}
+	// }
 
 	pub fn visit_function<V: Visitor>(v: &mut V, Function { name, decl, body }: &Function) {
 		v.visit_ident(name);

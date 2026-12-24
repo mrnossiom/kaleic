@@ -42,7 +42,7 @@ pub(crate) fn lower_root(scx: &SessionCtx, root: &ast::Root) -> hir::Root {
 	let root = hir::Root { items };
 
 	scx.register_artefact(&ArtefactKind::HigherIr(()), |artefact| {
-		write!(artefact, "{:#?}", &root)
+		write!(artefact, "{root:#?}")
 	});
 	scx.register_artefact(&ArtefactKind::HigherIrPretty(()), |artefact| {
 		pretty_print::pretty_print(&root, artefact)
@@ -190,20 +190,21 @@ impl Lowerer<'_> {
 	) -> DefId {
 		let def_id = self.node_id_to_def_id[id];
 
-		let kind = self.lower_item_kind(kind);
-		self.items.insert(
-			def_id,
-			hir::Item {
-				kind,
-				span: *span,
+		if let Some(kind) = self.lower_item_kind(kind) {
+			self.items.insert(
 				def_id,
-			},
-		);
+				hir::Item {
+					kind,
+					span: *span,
+					def_id,
+				},
+			);
+		}
 
 		def_id
 	}
 
-	fn lower_item_kind(&mut self, kind: &ast::ItemKind) -> hir::ItemKind {
+	fn lower_item_kind(&mut self, kind: &ast::ItemKind) -> Option<hir::ItemKind> {
 		match kind {
 			ast::ItemKind::ExternImport { .. } | ast::ItemKind::Import { .. } => {
 				todo!("noop?")
@@ -213,116 +214,103 @@ impl Lowerer<'_> {
 				items,
 				inline: _,
 			} => {
-				todo!("need flat hir")
+				for item in items {
+					self.lower_item(item);
+				}
+				None
 			}
 
-			ast::ItemKind::Function(func) => hir::ItemKind::Function(self.lower_function(func)),
+			ast::ItemKind::Function(func) => {
+				Some(hir::ItemKind::Function(self.lower_function(func)))
+			}
 
 			ast::ItemKind::TypeAlias(ast::TypeAlias { name, alias }) => {
-				hir::ItemKind::TypeAlias(hir::TypeAlias {
+				Some(hir::ItemKind::TypeAlias(hir::TypeAlias {
 					name: *name,
 					alias: self.lower_opt_box(alias.as_deref()),
-				})
+				}))
 			}
 			ast::ItemKind::Struct {
 				name,
 				generics,
 				fields,
-			} => hir::ItemKind::Struct(hir::Struct {
+			} => Some(hir::ItemKind::Struct(hir::Struct {
 				name: *name,
 				generics: generics.lower(self),
 				fields: fields.iter().lower_iter(self).collect(),
-			}),
+			})),
 			ast::ItemKind::Enum {
 				name,
 				generics,
 				variants,
-			} => hir::ItemKind::Enum(hir::Enum {
+			} => Some(hir::ItemKind::Enum(hir::Enum {
 				name: *name,
 				generics: generics.lower(self),
 				variants: variants.iter().lower_iter(self).collect(),
-			}),
+			})),
 
 			ast::ItemKind::Trait {
 				name,
 				generics,
 				members,
-			} => {
-				let scx = self.scx;
-				hir::ItemKind::Trait {
-					name: *name,
-					generics: generics.lower(self),
-					members: members
-						.iter()
-						.map(|member| self.lower_item(member))
-						.map(TryFrom::try_from)
-						.collect_diagnostics(scx.dcx())
-						.collect(),
-				}
-			}
+			} => Some(hir::ItemKind::Trait {
+				name: *name,
+				generics: generics.lower(self),
+				members: members
+					.iter()
+					.map(|member| self.lower_item(member))
+					.collect(),
+			}),
 			ast::ItemKind::TraitImpl {
 				type_,
 				trait_,
 				members,
-			} => {
-				let scx = self.scx;
-				hir::ItemKind::TraitImpl {
-					type_: self.lower_path(type_),
-					trait_: self.lower_path(trait_),
-					members: members
-						.iter()
-						.map(|member| self.lower_item(member))
-						.map(TryFrom::try_from)
-						.collect_diagnostics(scx.dcx())
-						.collect(),
-				}
-			}
+			} => Some(hir::ItemKind::TraitImpl {
+				type_: self.lower_path(type_),
+				trait_: self.lower_path(trait_),
+				members: members
+					.iter()
+					.map(|member| self.lower_item(member))
+					.collect(),
+			}),
 
-			ast::ItemKind::ForeignMod { items } => {
-				let scx = self.scx;
-				hir::ItemKind::ForeignMod {
-					items: items
-						.iter()
-						.map(|member| self.lower_item(member))
-						.map(TryFrom::try_from)
-						.collect_diagnostics(scx.dcx())
-						.collect(),
-				}
-			}
+			ast::ItemKind::ForeignMod { items } => Some(hir::ItemKind::ForeignMod {
+				items: items.iter().map(|member| self.lower_item(member)).collect(),
+			}),
 		}
 	}
 }
 
-impl TryFrom<hir::Item> for hir::Item<hir::TraitItemKind> {
-	type Error = Diagnostic;
-	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-		let hir::Item { kind, span, def_id } = value;
-		let kind = match kind {
-			hir::ItemKind::Function(func) => hir::TraitItemKind::Function(func),
-			hir::ItemKind::TypeAlias(ty) => hir::TraitItemKind::TypeAlias(ty),
-			_ => {
-				let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
-				return Err(diag);
-			}
-		};
-		Ok(Self { kind, span, def_id })
-	}
-}
+// impl TryFrom<hir::Item> for hir::Item<hir::TraitItemKind> {
+// 	type Error = Diagnostic;
+// 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
+// 		let hir::Item { kind, span, def_id } = value;
+// 		let kind = match kind {
+// 			hir::ItemKind::Function(func) => hir::TraitItemKind::Function(func),
+// 			hir::ItemKind::TypeAlias(ty) => hir::TraitItemKind::TypeAlias(ty),
+// 			_ => {
+// 				let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
+// 				return Err(diag);
+// 			}
+// 		};
+// 		Ok(Self { kind, span, def_id })
+// 	}
+// }
 
-impl TryFrom<hir::Item> for hir::Item<hir::ForeignItemKind> {
-	type Error = Diagnostic;
-	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-		let hir::Item { kind, span, def_id } = value;
-		let kind = if let hir::ItemKind::Function(func) = kind {
-			hir::ForeignItemKind::Function(func)
-		} else {
-			// FIXME: adapt diagnostic
-			let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
-			return Err(diag);
-		};
-		Ok(Self { kind, span, def_id })
-	}
-}
+// impl TryFrom<hir::Item> for hir::Item<hir::ForeignItemKind> {
+// 	type Error = Diagnostic;
+// 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
+// 		let hir::Item { kind, span, def_id } = value;
+// 		let kind = if let hir::ItemKind::Function(func) = kind {
+// 			hir::ForeignItemKind::Function(func)
+// 		} else {
+// 			// FIXME: adapt diagnostic
+// 			let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
+// 			return Err(diag);
+// 		};
+// 		Ok(Self { kind, span, def_id })
+// 	}
+// }
 
 impl Lowerer<'_> {
 	fn lower_function(
