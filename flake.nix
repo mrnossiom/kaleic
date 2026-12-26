@@ -106,7 +106,7 @@
               cargoLock = {
                 lockFile = ./Cargo.lock;
                 outputHashes = {
-                  "ariadne-0.6.0" = "sha256-G13rZlJB+qJ+wLvXICct/rlqfEyZw2kzY7I0aYd0czA=";
+                  "ariadne-0.7.0" = "sha256-w73kQmMz8owH/RMQPZ9GFltaXysf3zcP8PiW/qC2NSE=";
                 };
               };
 

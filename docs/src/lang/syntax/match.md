@@ -4,7 +4,7 @@
 
 ### Invocation
 
-#### (find name)
+#### Prefix
 
 ```kalei
 match variable { <arms> }
@@ -26,7 +26,7 @@ foo.method().match { <arms> }.continue()
 
 ### Arms
 
-Small arrow syntax (languages)
+Small arrow syntax
 
 ```
 <match> {
