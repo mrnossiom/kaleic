@@ -69,7 +69,7 @@ impl Span {
 }
 
 // FIXME: ariadne api doesn't allow a source_map api with lightweight span
-// this relies on internal behaviour and should be replace with a custom implementation
+// this relies on internal behaviour and should be replaced with a custom implementation
 thread_local! {
 	static OFFSET_HACK: Cell<usize> = const { Cell::new(0) };
 }
@@ -80,10 +80,10 @@ impl ariadne::Span for Span {
 		&self.start
 	}
 	fn start(&self) -> usize {
-		self.start.to_usize() - OFFSET_HACK.get()
+		self.start.to_usize().saturating_sub(OFFSET_HACK.get())
 	}
 	fn end(&self) -> usize {
-		self.end.to_usize() - OFFSET_HACK.get()
+		self.end.to_usize().saturating_sub(OFFSET_HACK.get())
 	}
 }
 
@@ -259,6 +259,7 @@ pub enum PrintKind {
 
 	NameEnv,
 	TypeEnv,
+	Modules,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -272,6 +273,7 @@ pub(crate) enum ArtefactKind {
 
 	NameEnv(TubeId),
 	TypeEnv(TubeId),
+	Modules(TubeId),
 }
 
 impl ArtefactKind {
@@ -284,6 +286,7 @@ impl ArtefactKind {
 			Self::BackendIr(..) => PrintKind::BackendIr,
 			Self::NameEnv(..) => PrintKind::NameEnv,
 			Self::TypeEnv(..) => PrintKind::TypeEnv,
+			Self::Modules(..) => PrintKind::Modules,
 		}
 	}
 
@@ -298,6 +301,7 @@ impl ArtefactKind {
 			Self::BackendIr(_, Backend::NoBackend) => unreachable!(),
 			Self::NameEnv(tube_id) => "name-env.txt",
 			Self::TypeEnv(tube_id) => "type-env.txt",
+			Self::Modules(tube_id) => "modules.txt",
 		}
 	}
 }

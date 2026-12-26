@@ -298,7 +298,8 @@ impl Inferer<'_> {
 					todo!()
 				}
 			}
-			Res::SelfTy | Res::Error => todo!(),
+			Res::SelfTy => todo!(),
+			Res::Error => todo!(),
 		}
 	}
 

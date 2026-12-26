@@ -1,3 +1,5 @@
+use std::mem;
+
 use rustc_hash::FxHashMap;
 
 use crate::{
@@ -111,8 +113,7 @@ impl ImportResolver<'_> {
 				}
 			}
 			ImportTreeKind::Module(name, tree) => {
-				let Some(module_id) = self.modules.get(&ScopedSym::new(parent_id, name.sym))
-				else {
+				let Some(module_id) = self.modules.get(&ScopedSym::new(parent_id, name.sym)) else {
 					todo!("module doesn't exist {:?}", name)
 				};
 				self.walk_import_tree(*module_id, tree);
@@ -163,9 +164,12 @@ impl ImportResolver<'_> {
 
 impl visit::Visitor for ImportResolver<'_> {
 	fn visit_root(&mut self, ast::Root { attrs: _, items }: &ast::Root) {
+		// skip processing attributes
 		self.visit_items(items);
+
 		self.compute_import_bundle();
 	}
+
 	fn visit_item(
 		&mut self,
 		item @ ast::Item {
@@ -178,11 +182,13 @@ impl visit::Visitor for ImportResolver<'_> {
 		match kind {
 			ast::ItemKind::Import { tree } => self.resolve_imports(tree),
 
-			ast::ItemKind::Module { name, .. } => {
+			ast::ItemKind::Module { name, items, .. } => {
+				let old = mem::take(&mut self.current_imports);
 				self.with_module(name.sym, |this| {
-					visit::visit_item(this, item);
+					this.visit_items(items);
 					this.compute_import_bundle();
 				});
+				_ = mem::replace(&mut self.current_imports, old);
 			}
 
 			ast::ItemKind::ExternImport { .. }

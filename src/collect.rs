@@ -5,6 +5,7 @@ use rustc_hash::FxHashMap;
 use crate::{
 	ast::{self, NodeId, Visitor, visit},
 	attrs::{RegisterLangItem, try_parse_attr},
+	bug,
 	session::{self, ArtefactKind, DcxHandle, SessionCtx},
 	symbols::{Symbol, sym},
 };
@@ -20,7 +21,7 @@ pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 		modules: FxHashMap::default(),
 
 		def_id_mint: Mint::default(),
-		current_module: ModuleId::ROOT,
+		parent: Parent::Module(ModuleId::ROOT),
 	};
 	collector.visit_root(ast);
 
@@ -39,6 +40,9 @@ pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 
 	scx.register_artefact(&ArtefactKind::NameEnv(()), |artefact| {
 		writeln!(artefact, "{name_env:#?}")
+	});
+	scx.register_artefact(&ArtefactKind::Modules(()), |writer| {
+		write!(writer, "{modules:#?}")
 	});
 
 	scx.name_env.put(name_env);
@@ -174,6 +178,14 @@ impl fmt::Debug for ScopedSym {
 	}
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Parent {
+	Module(ModuleId),
+	Type_(DefId),
+	Trait(DefId),
+	TraitImpl(DefId),
+}
+
 #[derive(Debug)]
 struct Collector<'scx> {
 	scx: &'scx SessionCtx,
@@ -187,7 +199,7 @@ struct Collector<'scx> {
 	pub(crate) modules: FxHashMap<ScopedSym, ModuleId>,
 
 	def_id_mint: Mint<DefId>,
-	current_module: ModuleId,
+	parent: Parent,
 }
 
 impl Collector<'_> {
@@ -209,7 +221,11 @@ impl Collector<'_> {
 	}
 
 	fn register_def(&mut self, ns: Namespace, def_id: DefId, name: &ast::Ident) {
-		match self.name_env[ns].entry(ScopedSym::new(self.current_module, name.sym)) {
+		let Parent::Module(module_id) = self.parent else {
+			// TODO: also register when the parent is a trait or a impl block
+			return;
+		};
+		match self.name_env[ns].entry(ScopedSym::new(module_id, name.sym)) {
 			Entry::Vacant(vacant) => _ = vacant.insert(def_id),
 			Entry::Occupied(occupied) => {
 				let (span1, span2) = todo!(
@@ -224,10 +240,33 @@ impl Collector<'_> {
 	}
 
 	fn with_module(&mut self, module_name: Symbol, f: impl FnOnce(&mut Self)) {
-		let parent = self.current_module;
-		self.current_module = self.create_module_id(parent, module_name);
+		let Parent::Module(module_id) = self.parent else {
+			bug!("cannot nest module inside not a module (e.g. a trait)")
+		};
+		self.parent = Parent::Module(self.create_module_id(module_id, module_name));
 		f(self);
-		self.current_module = parent;
+		self.parent = Parent::Module(module_id);
+	}
+
+	fn with_type(&mut self, def_id: DefId, f: impl FnOnce(&mut Self)) {
+		let old_parent = self.parent;
+		self.parent = Parent::Type_(def_id);
+		f(self);
+		self.parent = old_parent;
+	}
+
+	fn with_trait(&mut self, def_id: DefId, f: impl FnOnce(&mut Self)) {
+		let old_parent = self.parent;
+		self.parent = Parent::Trait(def_id);
+		f(self);
+		self.parent = old_parent;
+	}
+
+	fn with_trait_impl(&mut self, def_id: DefId, f: impl FnOnce(&mut Self)) {
+		let old_parent = self.parent;
+		self.parent = Parent::TraitImpl(def_id);
+		f(self);
+		self.parent = old_parent;
 	}
 }
 
@@ -246,9 +285,9 @@ impl visit::Visitor for Collector<'_> {
 		for attr in attrs {
 			if let Some(parsed_attr) = try_parse_attr::<RegisterLangItem>(self.scx, attr) {
 				match parsed_attr {
-					Ok(RegisterLangItem {
-						lang_item: lang_item_kind,
-					}) => self.register_lang_item(lang_item_kind, def_id),
+					Ok(RegisterLangItem { lang_item }) => {
+						self.register_lang_item(lang_item, def_id)
+					}
 					Err(diag) => self.scx.dcx().emit(&diag),
 				}
 			}
@@ -275,9 +314,15 @@ impl visit::Visitor for Collector<'_> {
 
 			ast::ItemKind::Struct { name, .. }
 			| ast::ItemKind::Enum { name, .. }
-			| ast::ItemKind::TypeAlias(ast::TypeAlias { name, .. })
-			| ast::ItemKind::Trait { name, .. } => {
+			| ast::ItemKind::TypeAlias(ast::TypeAlias { name, .. }) => {
 				self.register_def(Namespace::Type, def_id, name);
+			}
+			ast::ItemKind::Trait { name, members, .. } => {
+				self.register_def(Namespace::Type, def_id, name);
+
+				self.with_trait(def_id, |this| {
+					this.visit_items(members);
+				});
 			}
 
 			ast::ItemKind::Function(ast::Function { name, .. }) => {
@@ -285,10 +330,12 @@ impl visit::Visitor for Collector<'_> {
 			}
 			ast::ItemKind::ForeignMod { items } => self.visit_items(items),
 
-			ast::ItemKind::TraitImpl { .. } => {
-				// nothing to collect
-				//
-				// children items are visited during ty to ensure they match the trait definition
+			ast::ItemKind::TraitImpl {
+				members, trait_, ..
+			} => {
+				self.with_trait_impl(def_id, |this| {
+					this.visit_items(members);
+				});
 			}
 		}
 	}

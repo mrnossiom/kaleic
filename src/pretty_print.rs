@@ -233,12 +233,15 @@ mod ast_pp {
 				} => pp!(f, "trait ", (name), " {", { ['\n', members] }, '\n', "}"),
 
 				Self::TraitImpl {
+					generics,
 					type_,
 					trait_,
 					members,
 				} => pp!(
 					f,
-					"for ",
+					"for",
+					(generics),
+					" ",
 					(type_),
 					" impl ",
 					(trait_),
@@ -323,8 +326,12 @@ mod ast_pp {
 
 	impl PrettyPrint for ast::TypeAlias {
 		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-			let Self { name, alias } = &self;
-			pp!(f, "type ", (name), (? " = " alias), ";")
+			let Self {
+				name,
+				generics,
+				alias,
+			} = &self;
+			pp!(f, "type ", (name), (generics), (? " = " alias), ";")
 		}
 	}
 
@@ -705,15 +712,18 @@ mod hir_pp {
 					pp!(f, '\n', "}")
 				}
 				Self::TraitImpl {
+					generics,
 					type_,
 					trait_,
 					members,
 				} => pp!(
 					f,
-					"impl ",
-					(trait_),
-					" for ",
+					"for",
+					(generics),
+					" ",
 					(type_),
+					" impl ",
+					(trait_),
 					" {",
 					// { ['\n', members] },
 					'\n',
@@ -774,8 +784,12 @@ mod hir_pp {
 
 	impl PrettyPrint for hir::TypeAlias {
 		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-			let Self { name, alias } = &self;
-			pp!(f, "type ", (name), (? " = " alias), ";")
+			let Self {
+				name,
+				generics,
+				alias,
+			} = &self;
+			pp!(f, "type ", (name), (generics), (? " = " alias), ";")
 		}
 	}
 

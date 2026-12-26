@@ -102,7 +102,8 @@ pub(crate) enum ItemKind {
 		members: Vec<DefId>,
 	},
 	TraitImpl {
-		type_: Path,
+		generics: Generics,
+		type_: Ty,
 		trait_: Path,
 		members: Vec<DefId>,
 	},
@@ -166,6 +167,7 @@ pub(crate) struct AttrPath {
 #[derive(Debug, Clone)]
 pub(crate) struct TypeAlias {
 	pub(crate) name: Ident,
+	pub(crate) generics: Generics,
 	pub(crate) alias: Option<Box<Ty>>,
 }
 
@@ -366,14 +368,6 @@ pub(crate) mod visit {
 			visit_item(self, item);
 		}
 
-		// fn visit_trait_item(&mut self, item: &Item<TraitItemKind>) {
-		// 	visit_trait_item(self, item);
-		// }
-
-		// fn visit_foreign_item(&mut self, item: &Item<ForeignItemKind>) {
-		// 	visit_foreign_item(self, item);
-		// }
-
 		fn visit_expr(&mut self, expr: &Expr) {
 			visit_expr(self, expr);
 		}
@@ -425,18 +419,6 @@ pub(crate) mod visit {
 		fn visit_ident(&mut self, ident: &Ident) {
 			visit_ident(self, ident);
 		}
-
-		// fn visit_trait_items(&mut self, items: &[Item<TraitItemKind>]) {
-		// 	for item in items {
-		// 		self.visit_trait_item(item);
-		// 	}
-		// }
-
-		// fn visit_foreign_items(&mut self, items: &[Item<ForeignItemKind>]) {
-		// 	for item in items {
-		// 		self.visit_foreign_item(item);
-		// 	}
-		// }
 
 		fn visit_stmts(&mut self, stmts: &[Stmt]) {
 			for stmt in stmts {
@@ -519,8 +501,13 @@ pub(crate) mod visit {
 				v.visit_generics(generics);
 				v.visit_variants(variants);
 			}
-			ItemKind::TypeAlias(TypeAlias { name, alias }) => {
+			ItemKind::TypeAlias(TypeAlias {
+				name,
+				generics,
+				alias,
+			}) => {
 				v.visit_ident(name);
+				v.visit_generics(generics);
 				if let Some(ty) = alias {
 					v.visit_ty(ty);
 				}
@@ -535,51 +522,22 @@ pub(crate) mod visit {
 				// v.visit_trait_items(members);
 			}
 			ItemKind::TraitImpl {
+				generics,
 				type_,
 				trait_,
 				members,
 			} => {
-				v.visit_path(type_);
+				v.visit_generics(generics);
+				v.visit_ty(type_);
 				v.visit_path(trait_);
-				// v.visit_trait_items(members);
+				// TODO
+				// v.visit_items(members);
 			}
 			ItemKind::ForeignMod { items } => {
 				// v.visit_foreign_items(items);
 			}
 		}
 	}
-
-	// pub fn visit_trait_item<V: Visitor>(
-	// 	v: &mut V,
-	// 	Item {
-	// 		kind,
-	// 		span: _,
-	// 		def_id: _,
-	// 	}: &Item<TraitItemKind>,
-	// ) {
-	// 	match kind {
-	// 		TraitItemKind::TypeAlias(TypeAlias { name, alias }) => {
-	// 			v.visit_ident(name);
-	// 			if let Some(ty) = alias {
-	// 				v.visit_ty(ty);
-	// 			}
-	// 		}
-	// 		TraitItemKind::Function(func) => visit_function(v, func),
-	// 	}
-	// }
-
-	// pub fn visit_foreign_item<V: Visitor>(
-	// 	v: &mut V,
-	// 	Item {
-	// 		kind,
-	// 		span: _,
-	// 		def_id: _,
-	// 	}: &Item<ForeignItemKind>,
-	// ) {
-	// 	match kind {
-	// 		ForeignItemKind::Function(func) => visit_function(v, func),
-	// 	}
-	// }
 
 	pub fn visit_function<V: Visitor>(v: &mut V, Function { name, decl, body }: &Function) {
 		v.visit_ident(name);

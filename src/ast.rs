@@ -372,10 +372,11 @@ impl Item {
 	}
 }
 
-/// `type <name> [ = <ty> ] ;`
+/// `type <name> <generics> [ = <ty> ] ;`
 #[derive(Debug)]
 pub(crate) struct TypeAlias {
 	pub(crate) name: Ident,
+	pub(crate) generics: Generics,
 	pub(crate) alias: Option<Box<Ty>>,
 }
 
@@ -437,9 +438,10 @@ pub(crate) enum ItemKind {
 		members: Vec<Item>,
 	},
 
-	/// `for <type> impl <trait> { <items>* }`
+	/// `for <generics> <type> impl <trait> { <items>* }`
 	TraitImpl {
-		type_: Path,
+		generics: Generics,
+		type_: Ty,
 		trait_: Path,
 		members: Vec<Item>,
 	},
@@ -687,8 +689,13 @@ pub(crate) mod visit {
 					v.visit_block(body);
 				}
 			}
-			ItemKind::TypeAlias(TypeAlias { name, alias }) => {
+			ItemKind::TypeAlias(TypeAlias {
+				name,
+				generics,
+				alias,
+			}) => {
 				v.visit_ident(name);
+				v.visit_generics(generics);
 				if let Some(ty) = alias {
 					v.visit_ty(ty);
 				}
@@ -721,11 +728,13 @@ pub(crate) mod visit {
 				v.visit_items(members);
 			}
 			ItemKind::TraitImpl {
+				generics,
 				type_,
 				trait_,
 				members,
 			} => {
-				v.visit_path(type_);
+				v.visit_generics(generics);
+				v.visit_ty(type_);
 				v.visit_path(trait_);
 				v.visit_items(members);
 			}

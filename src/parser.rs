@@ -733,6 +733,7 @@ impl Parser<'_> {
 		debug_assert_eq!(self.last_token.kind, Kw(kw::Type));
 
 		let name = self.expect_ident()?;
+		let generics = self.parse_generics()?;
 		let alias = if self.eat(Eq) {
 			let ty = Some(Box::new(self.parse_ty()?));
 			self.expect(Semi)?;
@@ -744,7 +745,11 @@ impl Parser<'_> {
 			return Err(Diagnostic::new(report));
 		};
 
-		Ok(ItemKind::TypeAlias(TypeAlias { name, alias }))
+		Ok(ItemKind::TypeAlias(TypeAlias {
+			name,
+			generics,
+			alias,
+		}))
 	}
 
 	fn parse_item_import(&mut self) -> Result<ItemKind> {
@@ -960,7 +965,9 @@ impl Parser<'_> {
 	fn parse_item_trait_impl(&mut self) -> Result<ItemKind> {
 		debug_assert_eq!(self.last_token.kind, Kw(kw::For));
 
-		let type_ = self.parse_path()?;
+		let generics = self.parse_generics()?;
+
+		let type_ = self.parse_ty()?;
 		self.expect(Kw(kw::Impl))?;
 		let trait_ = self.parse_path()?;
 		self.expect(OpenBrace)?;
@@ -968,6 +975,7 @@ impl Parser<'_> {
 		self.expect(CloseBrace)?;
 
 		Ok(ItemKind::TraitImpl {
+			generics,
 			type_,
 			trait_,
 			members,
@@ -1110,7 +1118,7 @@ impl Parser<'_> {
 		if !self.check(Lt) {
 			return Ok(Generics {
 				idents: vec![],
-				span: Span::DUMMY,
+				span: self.close_span(self.token.span),
 			});
 		}
 

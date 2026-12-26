@@ -10,11 +10,3 @@ block-comment-tokens = { start = "/*", end = "*/" }
 [[grammar]]
 name = "kalei"
 source = { git = "https://github.com/mrnossiom/tree-sitter-kalei", rev = "grammar" }
-
-[language-server.rust-analyzer.config]
-command = "clippy"
-check.ignore = [
-  "dead_code",
-
-  "clippy::todo",
-]

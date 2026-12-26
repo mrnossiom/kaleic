@@ -1,7 +1,7 @@
 use rustc_hash::FxHashMap;
 
 use crate::{
-	ast::{self, PathSegment, Visitor, visit},
+	ast::{self, PathSegment, TypeAlias, Visitor, visit},
 	collect::{DefId, ModuleId, Namespace, PerNamespace, ScopedSym},
 	hir,
 	imports::ImportBundle,
@@ -35,7 +35,7 @@ pub(crate) fn resolve_root(scx: &SessionCtx, ast: &ast::Root) {
 pub(crate) enum Res<LocalId = hir::NodeId> {
 	Def(DefId),
 	Local(LocalId),
-	SelfTy,
+	SelfTy, //(DefId),
 	Error,
 }
 
@@ -58,8 +58,8 @@ impl<LocalId> Res<LocalId> {
 
 	pub(crate) fn map_local<T>(self, f: impl FnOnce(LocalId) -> T) -> Res<T> {
 		match self {
-			Self::Local(local) => Res::Local(f(local)),
-			Self::Def(def) => Res::Def(def),
+			Self::Local(local_id) => Res::Local(f(local_id)),
+			Self::Def(def_id) => Res::Def(def_id),
 			Self::SelfTy => Res::SelfTy,
 			Self::Error => Res::Error,
 		}
@@ -147,7 +147,10 @@ impl LayerKind {
 
 impl Resolver<'_> {
 	fn resolve_path(&mut self, ns: Namespace, path: &ast::Path) {
-		assert!(path.segments.iter().all(|s| s.generics.params.is_empty()));
+		// assert!(
+		// 	path.segments.iter().all(|s| s.generics.params.is_empty()),
+		// 	"{path:?}"
+		// );
 
 		let (base, rest) = path.segments.split_first().unwrap();
 
@@ -158,7 +161,7 @@ impl Resolver<'_> {
 
 			// search local layers, if applicable
 			if rest.is_empty() // only one segment path
-				&& let Some(res) = self.resolve_local(ns, &base.name)
+				&& let Some(res) = self.resolve_local(ns, base.name.sym)
 			{
 				break 'res res;
 			}
@@ -174,10 +177,10 @@ impl Resolver<'_> {
 		};
 
 		let before = self.resolutions.insert(path.id, partial_res);
-		assert!(before.is_none());
+		assert!(before.is_none(), "{before:?}");
 	}
 
-	fn resolve_local(&self, ns: Namespace, local: &ast::Ident) -> Option<PartialRes> {
+	fn resolve_local(&self, ns: Namespace, local: Symbol) -> Option<PartialRes> {
 		let relevant_layers = self
 			.layers
 			.iter()
@@ -186,7 +189,7 @@ impl Resolver<'_> {
 
 		let mut local_res = None;
 		for (layer_kind, bindings) in relevant_layers {
-			if let Some(id) = bindings.get(&local.sym) {
+			if let Some(id) = bindings.get(&local) {
 				let res = match layer_kind {
 					LayerKind::Module => break,
 					LayerKind::Locals | LayerKind::Params | LayerKind::Generics => {
@@ -285,6 +288,7 @@ impl visit::Visitor for Resolver<'_> {
 					});
 				});
 			}
+
 			ast::ItemKind::Function(ast::Function {
 				decl,
 				generics,
@@ -303,18 +307,36 @@ impl visit::Visitor for Resolver<'_> {
 					},
 				);
 			}
+
 			ast::ItemKind::Struct { generics, .. }
 			| ast::ItemKind::Enum { generics, .. }
-			| ast::ItemKind::Trait { generics, .. } => self.with_layer(
+			| ast::ItemKind::TypeAlias(TypeAlias { generics, .. }) => self.with_layer(
 				LayerKind::Generics,
 				generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
 				|this| visit::visit_item(this, item),
 			),
 
-			ast::ItemKind::ExternImport { .. }
-			| ast::ItemKind::TypeAlias(..)
-			| ast::ItemKind::TraitImpl { .. }
-			| ast::ItemKind::ForeignMod { .. } => visit::visit_item(self, item),
+			ast::ItemKind::Trait { generics, .. } => {
+				// TODO: `Self` points to the type of the implementor
+				// e.g. `trait Add<Rhs = Self> { ... }`, `Self` is `uint` in `for uint impl Add { ... }`
+				self.with_layer(
+					LayerKind::Generics,
+					generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
+					|this| visit::visit_item(this, item),
+				);
+			}
+			ast::ItemKind::TraitImpl { type_, trait_, .. } => {
+				// TODO: `Self` points to the type of the implementor
+				// e.g. `for Type<A> impl Foo where A: Alloc` ⇒ `Self = Type<A> where A: Alloc`
+
+				self.resolve_path(Namespace::Type, trait_);
+
+				visit::visit_item(self, item);
+			}
+
+			ast::ItemKind::ExternImport { .. } | ast::ItemKind::ForeignMod { .. } => {
+				visit::visit_item(self, item);
+			}
 
 			ast::ItemKind::Import { .. } => {}
 		}

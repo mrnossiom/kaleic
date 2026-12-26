@@ -30,6 +30,8 @@ pub(crate) fn lower_root(scx: &SessionCtx, root: &ast::Root) -> hir::Root {
 
 		node_id_to_hir_id: FxHashMap::default(),
 		node_id_mint: Mint::default(),
+
+		current_self: None,
 	};
 	l.lower_root(root);
 
@@ -75,6 +77,9 @@ pub(crate) struct Lowerer<'scx> {
 
 	node_id_to_hir_id: FxHashMap<ast::NodeId, hir::NodeId>,
 	node_id_mint: Mint<hir::NodeId>,
+
+	// TODO
+	current_self: Option<DefId>,
 }
 
 impl Lowerer<'_> {
@@ -190,7 +195,7 @@ impl Lowerer<'_> {
 	) -> DefId {
 		let def_id = self.node_id_to_def_id[id];
 
-		if let Some(kind) = self.lower_item_kind(kind) {
+		if let Some(kind) = self.lower_item_kind(kind, def_id) {
 			self.items.insert(
 				def_id,
 				hir::Item {
@@ -204,10 +209,11 @@ impl Lowerer<'_> {
 		def_id
 	}
 
-	fn lower_item_kind(&mut self, kind: &ast::ItemKind) -> Option<hir::ItemKind> {
+	fn lower_item_kind(&mut self, kind: &ast::ItemKind, def_id: DefId) -> Option<hir::ItemKind> {
 		match kind {
 			ast::ItemKind::ExternImport { .. } | ast::ItemKind::Import { .. } => {
-				todo!("noop?")
+				// todo!("noop?")
+				None
 			}
 			ast::ItemKind::Module {
 				name,
@@ -224,12 +230,15 @@ impl Lowerer<'_> {
 				Some(hir::ItemKind::Function(self.lower_function(func)))
 			}
 
-			ast::ItemKind::TypeAlias(ast::TypeAlias { name, alias }) => {
-				Some(hir::ItemKind::TypeAlias(hir::TypeAlias {
-					name: *name,
-					alias: self.lower_opt_box(alias.as_deref()),
-				}))
-			}
+			ast::ItemKind::TypeAlias(ast::TypeAlias {
+				name,
+				generics,
+				alias,
+			}) => Some(hir::ItemKind::TypeAlias(hir::TypeAlias {
+				name: *name,
+				generics: generics.lower(self),
+				alias: self.lower_opt_box(alias.as_deref()),
+			})),
 			ast::ItemKind::Struct {
 				name,
 				generics,
@@ -253,26 +262,44 @@ impl Lowerer<'_> {
 				name,
 				generics,
 				members,
-			} => Some(hir::ItemKind::Trait {
-				name: *name,
-				generics: generics.lower(self),
-				members: members
+			} => {
+				self.current_self = Some(def_id);
+				let generics = generics.lower(self);
+				let members = members
 					.iter()
 					.map(|member| self.lower_item(member))
-					.collect(),
-			}),
+					.collect();
+				self.current_self = None;
+
+				Some(hir::ItemKind::Trait {
+					name: *name,
+					generics,
+					members,
+				})
+			}
 			ast::ItemKind::TraitImpl {
+				generics,
 				type_,
 				trait_,
 				members,
-			} => Some(hir::ItemKind::TraitImpl {
-				type_: self.lower_path(type_),
-				trait_: self.lower_path(trait_),
-				members: members
+			} => {
+				self.current_self = Some(def_id);
+				let generics = generics.lower(self);
+				let type_ = type_.lower(self);
+				let trait_ = self.lower_path(trait_);
+				let members = members
 					.iter()
 					.map(|member| self.lower_item(member))
-					.collect(),
-			}),
+					.collect();
+				self.current_self = None;
+
+				Some(hir::ItemKind::TraitImpl {
+					generics,
+					type_,
+					trait_,
+					members,
+				})
+			}
 
 			ast::ItemKind::ForeignMod { items } => Some(hir::ItemKind::ForeignMod {
 				items: items.iter().map(|member| self.lower_item(member)).collect(),
@@ -280,37 +307,6 @@ impl Lowerer<'_> {
 		}
 	}
 }
-
-// impl TryFrom<hir::Item> for hir::Item<hir::TraitItemKind> {
-// 	type Error = Diagnostic;
-// 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-// 		let hir::Item { kind, span, def_id } = value;
-// 		let kind = match kind {
-// 			hir::ItemKind::Function(func) => hir::TraitItemKind::Function(func),
-// 			hir::ItemKind::TypeAlias(ty) => hir::TraitItemKind::TypeAlias(ty),
-// 			_ => {
-// 				let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
-// 				return Err(diag);
-// 			}
-// 		};
-// 		Ok(Self { kind, span, def_id })
-// 	}
-// }
-
-// impl TryFrom<hir::Item> for hir::Item<hir::ForeignItemKind> {
-// 	type Error = Diagnostic;
-// 	fn try_from(value: hir::Item) -> Result<Self, Self::Error> {
-// 		let hir::Item { kind, span, def_id } = value;
-// 		let kind = if let hir::ItemKind::Function(func) = kind {
-// 			hir::ForeignItemKind::Function(func)
-// 		} else {
-// 			// FIXME: adapt diagnostic
-// 			let diag = Diagnostic::new(errors::incorrect_item_in_trait(span));
-// 			return Err(diag);
-// 		};
-// 		Ok(Self { kind, span, def_id })
-// 	}
-// }
 
 impl Lowerer<'_> {
 	fn lower_function(
@@ -403,9 +399,22 @@ impl Lowerer<'_> {
 				res: partial_res.res.map_local(|id| self.node_id_to_hir_id[&id]),
 			})
 		} else {
-			hir::QualifiedPath::TypeRelative {
-				def_id: todo!(),
-				segment: todo!(),
+			match partial_res.res {
+				Res::Def(def_id) => {
+					assert_eq!(partial_res.unresolved_segments, 1);
+					hir::QualifiedPath::TypeRelative {
+						def_id,
+						segment: segments.last().unwrap().lower(self),
+					}
+				}
+				Res::SelfTy => {
+					assert_eq!(partial_res.unresolved_segments, 1);
+					hir::QualifiedPath::TypeRelative {
+						def_id: self.current_self.unwrap(),
+						segment: segments.last().unwrap().lower(self),
+					}
+				}
+				_ => todo!(),
 			}
 		}
 	}
@@ -453,10 +462,15 @@ impl Lower for ast::Stmt {
 impl Lower for ast::TypeAlias {
 	type Out = hir::TypeAlias;
 	fn lower(&self, l: &mut Lowerer) -> Self::Out {
-		let Self { name, alias } = &self;
+		let Self {
+			name,
+			generics,
+			alias,
+		} = &self;
 		let _ = l;
 		hir::TypeAlias {
 			name: *name,
+			generics: generics.lower(l),
 			alias: l.lower_opt_box(alias.as_deref()),
 		}
 	}

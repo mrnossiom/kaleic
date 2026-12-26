@@ -192,7 +192,7 @@ pub(crate) enum TyKind<InferKind, RefKind> {
 	Struct(Struct<Self>),
 	Enum(Enum<Self>),
 
-	// TODO: remove, rust uses query to do recursive type resolution
+	// TODO: remove, rust uses queries to do recursive type resolution
 	/// Refers to the type of another item
 	Ref(RefKind),
 	Infer(InferKind),
@@ -354,6 +354,7 @@ pub(crate) fn compute_items_type(tcx: &TyCtx<'_>, hir: &hir::Root) {
 	ty_computer.visit_root(hir);
 
 	let type_env = compute_item_types(&ty_computer.early_item_types);
+	// TODO: resolve `trait_impls`
 
 	tcx.type_env.put(type_env);
 
@@ -495,8 +496,8 @@ pub(crate) struct TypeCollector<'tcx> {
 	lang_items: FxHashMap<DefId, LangItem>,
 
 	pub(crate) early_item_types: FxHashMap<DefId, EarlyItemTy>,
-	// type def id -> traits def ids
-	pub(crate) trait_impls: FxHashMap<DefId, Vec<DefId>>,
+	// trait `DefId`s -> types
+	pub(crate) trait_impls: FxHashMap<DefId, Vec<EarlyItemTy>>,
 }
 
 impl TypeCollector<'_> {
@@ -589,22 +590,23 @@ impl visit::Visitor for TypeCollector<'_> {
 				members,
 			} => todo!(),
 			hir::ItemKind::TraitImpl {
+				generics,
 				type_,
 				trait_,
 				members,
 			} => {
-				// register trait impl for the mentioned type
-				let type_def_id = type_.res.into_def().unwrap();
+				let ty = self.lower_ty(type_);
 				let trait_def_id = trait_.res.into_def().unwrap();
-				self.trait_impls
-					.entry(type_def_id)
-					.or_default()
-					.push(trait_def_id);
+				self.trait_impls.entry(trait_def_id).or_default().push(ty);
 
 				// self.visit_trait_items(members);
 			}
 
-			hir::ItemKind::TypeAlias(hir::TypeAlias { name, alias }) => {
+			hir::ItemKind::TypeAlias(hir::TypeAlias {
+				name,
+				generics,
+				alias,
+			}) => {
 				let Some(alias) = alias else {
 					let report = errors::type_alias_empty(*span);
 					self.tcx.dcx().emit_build(report);
@@ -618,37 +620,6 @@ impl visit::Visitor for TypeCollector<'_> {
 			hir::ItemKind::ForeignMod { .. } => {} // self.visit_foreign_items(items),
 		}
 	}
-
-	// fn visit_trait_item(
-	// 	&mut self,
-	// 	hir::Item { kind, span, def_id }: &hir::Item<hir::TraitItemKind>,
-	// ) {
-	// 	todo!()
-	// }
-
-	// fn visit_foreign_item(
-	// 	&mut self,
-	// 	hir::Item { kind, span, def_id }: &hir::Item<hir::ForeignItemKind>,
-	// ) {
-	// 	match kind {
-	// 		hir::ForeignItemKind::Function(hir::Function { name, decl, body }) => {
-	// 			let fn_decl = FnDecl {
-	// 				inputs: decl
-	// 					.params
-	// 					.iter()
-	// 					.map(|hir::Param { name, ty, id }| Param {
-	// 						name: *name,
-	// 						ty: Rc::new(self.lower_ty(ty)),
-	// 						id: *id,
-	// 					})
-	// 					.collect(),
-	// 				output: Rc::new(self.lower_ty(&decl.ret)),
-	// 			};
-
-	// 			self.register_ty(*def_id, TyKind::Fn(fn_decl));
-	// 		}
-	// 	}
-	// }
 }
 
 pub(crate) fn check_entrypoint(tcx: &TyCtx<'_>) {

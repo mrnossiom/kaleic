@@ -52,6 +52,7 @@ mod options {
 		BackendIr,
 		Items,
 		Env,
+		Modules,
 	}
 
 	impl From<PrintKind> for session::PrintKind {
@@ -64,6 +65,7 @@ mod options {
 				PrintKind::BackendIr => Self::BackendIr,
 				PrintKind::Items => Self::NameEnv,
 				PrintKind::Env => Self::TypeEnv,
+				PrintKind::Modules => Self::Modules,
 			}
 		}
 	}
