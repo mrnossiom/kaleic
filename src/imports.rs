@@ -9,6 +9,7 @@ use crate::{
 	symbols::{Symbol, kw},
 };
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn resolve_imports_root(scx: &SessionCtx, ast: &ast::Root) {
 	let name_env = scx.name_env.borrow();
 	let modules = scx.modules.borrow();

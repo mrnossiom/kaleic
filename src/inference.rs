@@ -201,6 +201,7 @@ mod visit_ty {
 	}
 }
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn infer_root(tcx: &TyCtx, hir: &hir::Root) {
 	let mut visitor = InferVisitor { tcx };
 	visitor.visit_root(hir);

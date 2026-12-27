@@ -35,6 +35,7 @@ use crate::{
 	symbols::{Symbol, kw, sym},
 };
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn parse_root(scx: &SessionCtx, source: &SourceFile) -> Root {
 	let module = ModuleData {
 		mod_path: Vec::new(),

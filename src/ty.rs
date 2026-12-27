@@ -330,6 +330,7 @@ impl fmt::Display for NoRef {
 }
 
 /// Uses the collection step to map every item to a concrete type
+#[tracing::instrument(skip_all)]
 pub(crate) fn compute_items_type(tcx: &TyCtx<'_>, hir: &hir::Root) {
 	let lang_items = tcx
 		.lang_items
@@ -605,6 +606,7 @@ impl visit::Visitor for TypeCollector<'_> {
 				generics,
 				members,
 			} => {
+				tracing::trace!(?def_id, "registering trait");
 				self.traits.push(*def_id);
 			}
 
@@ -639,6 +641,7 @@ impl visit::Visitor for TypeCollector<'_> {
 	}
 }
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn check_entrypoint(tcx: &TyCtx<'_>) {
 	let main_path = ScopedSym::new(ModuleId::ROOT, sym::main);
 	let Some(def_id) = tcx.name_env[Namespace::Value].get(&main_path) else {

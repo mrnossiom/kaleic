@@ -10,6 +10,9 @@ clap = { version = "4", features = ["derive"] }
 parking_lot = "0.13"
 rustc-hash = "2"
 string-interner = "0.20"
+tracing = "0.1"
+tracing-chrome = "0.7"
+tracing-subscriber = "0.3"
 
 # Cranelift backend
 cranelift = { version = "0.139", optional = true }

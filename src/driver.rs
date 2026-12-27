@@ -8,6 +8,7 @@ use crate::{
 	ty,
 };
 
+#[tracing::instrument(skip_all)]
 pub fn pipeline(scx: &SessionCtx) {
 	if fs::exists(&scx.options.debug_output).unwrap() {
 		fs::remove_dir_all(&scx.options.debug_output).unwrap();

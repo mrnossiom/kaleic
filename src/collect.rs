@@ -10,6 +10,7 @@ use crate::{
 	symbols::{Symbol, sym},
 };
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn collect_root(scx: &SessionCtx, ast: &ast::Root) {
 	let mut collector = Collector {
 		scx,

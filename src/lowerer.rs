@@ -14,6 +14,7 @@ use crate::{
 	symbols::sym,
 };
 
+#[tracing::instrument(skip_all)]
 pub(crate) fn lower_root(scx: &SessionCtx, root: &ast::Root) -> hir::Root {
 	let resolutions = scx.resolutions.borrow();
 	let node_id_to_def_id = scx.node_id_to_def_id.borrow();

@@ -165,6 +165,7 @@ impl<'tcx, 'ctx> Generator<'tcx, 'ctx> {
 }
 
 impl CodeGenBackend for Generator<'_, '_> {
+	#[tracing::instrument(skip_all)]
 	fn codegen_root(&mut self, hir: &hir::Root) {
 		let type_env = self.tcx.type_env.borrow();
 

@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use kaleic::{driver, session::SessionCtx};
+use tracing_chrome::ChromeLayerBuilder;
+use tracing_subscriber::{layer::SubscriberExt, registry::Registry, util::SubscriberInitExt};
 
 mod options {
 	use clap::ValueEnum;
@@ -83,6 +85,9 @@ struct Args {
 	pub(crate) opt: bool,
 
 	#[clap(long)]
+	pub(crate) trace: Option<PathBuf>,
+
+	#[clap(long)]
 	pub(crate) backend: Option<options::Backend>,
 	#[clap(long)]
 	pub(crate) linker: Option<options::Linker>,
@@ -95,6 +100,14 @@ struct Args {
 
 fn main() {
 	let args = Args::parse();
+
+	if let Some(trace) = &args.trace {
+		let (chrome_layer, _guard) = ChromeLayerBuilder::new()
+			.include_args(true)
+			.file(trace)
+			.build();
+		Registry::default().with(chrome_layer).init();
+	}
 
 	let mut scx = SessionCtx::default();
 

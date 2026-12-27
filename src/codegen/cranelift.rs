@@ -204,6 +204,7 @@ impl<M: Module> Generator<'_, M> {
 }
 
 impl<M: Module> CodeGenBackend for Generator<'_, M> {
+	#[tracing::instrument(skip_all)]
 	fn codegen_root(&mut self, hir: &hir::Root) {
 		let mut function_ids = FxHashMap::default();
 
