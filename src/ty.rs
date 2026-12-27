@@ -170,14 +170,8 @@ pub(crate) struct Enum<Ty> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Variant<Ty> {
 	pub(crate) name: Ident,
-	pub(crate) kind: VariantKind<Ty>,
+	pub(crate) fields: Vec<FieldDef<Ty>>,
 	pub(crate) span: Span,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum VariantKind<Ty> {
-	Unit,
-	Struct(Struct<Ty>),
 }
 
 /// A concrete type
@@ -349,6 +343,7 @@ pub(crate) fn compute_items_type(tcx: &TyCtx<'_>, hir: &hir::Root) {
 		lang_items,
 
 		early_item_types: FxHashMap::default(),
+		traits: Vec::new(),
 		trait_impls: FxHashMap::default(),
 	};
 	ty_computer.visit_root(hir);
@@ -400,7 +395,7 @@ mod visit_ty {
 
 	use crate::{
 		collect::DefId,
-		ty::{EarlyItemTy, Enum, FieldDef, FnDecl, LateTy, Param, Struct, Variant, VariantKind},
+		ty::{EarlyItemTy, Enum, FieldDef, FnDecl, LateTy, Param, Struct, Variant},
 	};
 
 	pub struct Context<'a> {
@@ -475,14 +470,15 @@ mod visit_ty {
 		Enum {
 			variants: variants
 				.iter()
-				.map(|Variant { name, kind, span }| Variant {
+				.map(|Variant { name, fields, span }| Variant {
 					name: *name,
-					kind: match kind {
-						VariantKind::Unit => VariantKind::Unit,
-						VariantKind::Struct(struct_) => {
-							VariantKind::Struct(visit_struct(ctx, struct_))
-						}
-					},
+					fields: fields
+						.iter()
+						.map(|FieldDef { name, ty }| FieldDef {
+							name: *name,
+							ty: visit_ty(ctx, ty),
+						})
+						.collect(),
 					span: *span,
 				})
 				.collect(),
@@ -496,6 +492,7 @@ pub(crate) struct TypeCollector<'tcx> {
 	lang_items: FxHashMap<DefId, LangItem>,
 
 	pub(crate) early_item_types: FxHashMap<DefId, EarlyItemTy>,
+	pub(crate) traits: Vec<DefId>,
 	// trait `DefId`s -> types
 	pub(crate) trait_impls: FxHashMap<DefId, Vec<EarlyItemTy>>,
 }
@@ -582,13 +579,35 @@ impl visit::Visitor for TypeCollector<'_> {
 				name,
 				generics,
 				variants,
-			}) => todo!(),
+			}) => {
+				let enum_ = Enum {
+					variants: variants
+						.iter()
+						.map(|hir::Variant { name, fields, span }| Variant {
+							name: *name,
+							fields: fields
+								.iter()
+								.map(|hir::FieldDef { name, ty }| FieldDef {
+									name: *name,
+									ty: Rc::new(self.lower_ty(ty)),
+								})
+								.collect(),
+							span: *span,
+						})
+						.collect(),
+				};
+
+				self.register_ty(*def_id, TyKind::Enum(enum_));
+			}
 
 			hir::ItemKind::Trait {
 				name,
 				generics,
 				members,
-			} => todo!(),
+			} => {
+				self.traits.push(*def_id);
+			}
+
 			hir::ItemKind::TraitImpl {
 				generics,
 				type_,
@@ -598,8 +617,6 @@ impl visit::Visitor for TypeCollector<'_> {
 				let ty = self.lower_ty(type_);
 				let trait_def_id = trait_.res.into_def().unwrap();
 				self.trait_impls.entry(trait_def_id).or_default().push(ty);
-
-				// self.visit_trait_items(members);
 			}
 
 			hir::ItemKind::TypeAlias(hir::TypeAlias {
@@ -617,7 +634,7 @@ impl visit::Visitor for TypeCollector<'_> {
 				self.register_ty(*def_id, ty);
 			}
 
-			hir::ItemKind::ForeignMod { .. } => {} // self.visit_foreign_items(items),
+			hir::ItemKind::ForeignMod { .. } => {}
 		}
 	}
 }

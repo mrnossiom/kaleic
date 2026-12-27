@@ -733,23 +733,6 @@ mod hir_pp {
 		}
 	}
 
-	// impl PrettyPrint for hir::TraitItemKind {
-	// 	fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-	// 		match self {
-	// 			Self::Function(func) => func.pprint(f),
-	// 			Self::TypeAlias(alias) => alias.pprint(f),
-	// 		}
-	// 	}
-	// }
-
-	// impl PrettyPrint for hir::ForeignItemKind {
-	// 	fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
-	// 		match self {
-	// 			Self::Function(func) => func.pprint(f),
-	// 		}
-	// 	}
-	// }
-
 	impl PrettyPrint for hir::Function {
 		fn pprint(&self, f: &mut PrettyFormatter) -> fmt::Result {
 			let Self { name, decl, body } = &self;

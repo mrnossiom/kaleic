@@ -161,6 +161,7 @@ pub(crate) struct GenericParams {
 pub(crate) struct AttrPath {
 	pub(crate) segments: Vec<Ident>,
 	pub(crate) span: Span,
+	// TODO
 	// pub(crate) resolved: resolve::Res,
 }
 
@@ -184,17 +185,6 @@ pub(crate) struct Variant {
 	pub(crate) fields: Vec<FieldDef>,
 	pub(crate) span: Span,
 }
-
-// #[derive(Debug, Clone)]
-// pub(crate) enum TraitItemKind {
-// 	TypeAlias(TypeAlias),
-// 	Function(Function),
-// }
-
-// #[derive(Debug, Clone)]
-// pub(crate) enum ForeignItemKind {
-// 	Function(Function),
-// }
 
 #[derive(Debug, Clone)]
 pub(crate) struct FieldDef {

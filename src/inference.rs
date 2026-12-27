@@ -117,9 +117,7 @@ mod visit_ty {
 	use crate::{
 		inference::TypeVarId,
 		session::{DcxHandle, Span},
-		ty::{
-			Enum, FieldDef, FnDecl, InferExprTy, LateTy, Param, Struct, TyCtx, Variant, VariantKind,
-		},
+		ty::{Enum, FieldDef, FnDecl, InferExprTy, LateTy, Param, Struct, TyCtx, Variant},
 	};
 
 	pub struct Context<'a> {
@@ -187,14 +185,15 @@ mod visit_ty {
 		Enum {
 			variants: variants
 				.iter()
-				.map(|Variant { name, kind, span }| Variant {
+				.map(|Variant { name, fields, span }| Variant {
 					name: *name,
-					kind: match kind {
-						VariantKind::Unit => VariantKind::Unit,
-						VariantKind::Struct(struct_) => {
-							VariantKind::Struct(visit_struct(ctx, struct_))
-						}
-					},
+					fields: fields
+						.iter()
+						.map(|FieldDef { name, ty }| FieldDef {
+							name: *name,
+							ty: visit_ty(ctx, ty),
+						})
+						.collect(),
 					span: *span,
 				})
 				.collect(),
