@@ -101,13 +101,17 @@ struct Args {
 fn main() {
 	let args = Args::parse();
 
-	if let Some(trace) = &args.trace {
-		let (chrome_layer, _guard) = ChromeLayerBuilder::new()
+	let (chrome_layer, _guard) = if let Some(trace) = &args.trace {
+		let (chrome_layer, guard) = ChromeLayerBuilder::new()
 			.include_args(true)
 			.file(trace)
 			.build();
-		Registry::default().with(chrome_layer).init();
-	}
+		(Some(chrome_layer), Some(guard))
+	} else {
+		(None, None)
+	};
+
+	Registry::default().with(chrome_layer).init();
 
 	let mut scx = SessionCtx::default();
 

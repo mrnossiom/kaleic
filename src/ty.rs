@@ -321,11 +321,11 @@ impl<Ref: Clone> TyKind<NoInfer, Ref> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NoRef {}
+pub(crate) struct NoRef(pub !);
 
 impl fmt::Display for NoRef {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		match *self {}
+		match self.0 {}
 	}
 }
 
@@ -506,8 +506,8 @@ impl TypeCollector<'_> {
 			hir::TyKind::Path(qpath) => match qpath {
 				hir::QualifiedPath::Resolved(path) => match path.res {
 					Res::Def(def_id) => TyKind::Ref(def_id),
-					Res::Local(id) => todo!("no generics rn"),
-					Res::SelfTy => todo!(),
+					Res::Local(id) => todo!(),
+					Res::SelfTy(def_id) => TyKind::Ref(def_id),
 					Res::Error => todo!(),
 				},
 				hir::QualifiedPath::TypeRelative { def_id, segment } => todo!(),

@@ -14,15 +14,18 @@ pub(crate) fn resolve_root(scx: &SessionCtx, ast: &ast::Root) {
 	let name_env = scx.name_env.borrow();
 	let modules = scx.modules.borrow();
 	let import_bundles = scx.import_bundles.borrow();
+	let node_id_to_def_id = scx.node_id_to_def_id.borrow();
 
 	let mut resolver = Resolver {
 		scx,
 		name_env: &name_env,
 		modules: &modules,
 		import_bundles: &import_bundles,
+		node_id_to_def_id: &node_id_to_def_id,
 		layers: Vec::default(),
 		resolutions: FxHashMap::default(),
 		current_module: ModuleId::ROOT,
+		current_self: None,
 	};
 	resolver.visit_root(ast);
 
@@ -36,7 +39,7 @@ pub(crate) fn resolve_root(scx: &SessionCtx, ast: &ast::Root) {
 pub(crate) enum Res<LocalId = hir::NodeId> {
 	Def(DefId),
 	Local(LocalId),
-	SelfTy, //(DefId),
+	SelfTy(DefId),
 	Error,
 }
 
@@ -61,7 +64,7 @@ impl<LocalId> Res<LocalId> {
 		match self {
 			Self::Local(local_id) => Res::Local(f(local_id)),
 			Self::Def(def_id) => Res::Def(def_id),
-			Self::SelfTy => Res::SelfTy,
+			Self::SelfTy(def_id) => Res::SelfTy(def_id),
 			Self::Error => Res::Error,
 		}
 	}
@@ -82,9 +85,9 @@ impl PartialRes {
 		}
 	}
 
-	fn new_self(unresolved_segments: usize) -> Self {
+	fn new_self(unresolved_segments: usize, self_id: DefId) -> Self {
 		Self {
-			res: Res::SelfTy,
+			res: Res::SelfTy(self_id),
 			unresolved_segments,
 		}
 	}
@@ -97,11 +100,13 @@ struct Resolver<'scx> {
 	name_env: &'scx PerNamespace<FxHashMap<ScopedSym, DefId>>,
 	modules: &'scx FxHashMap<ScopedSym, ModuleId>,
 	import_bundles: &'scx FxHashMap<ModuleId, ImportBundle>,
+	node_id_to_def_id: &'scx FxHashMap<ast::NodeId, DefId>,
 
 	layers: Vec<(LayerKind, FxHashMap<Symbol, ast::NodeId>)>,
 	resolutions: FxHashMap<ast::NodeId, PartialRes>,
 
 	current_module: ModuleId,
+	current_self: Option<ast::NodeId>,
 }
 
 impl Resolver<'_> {
@@ -121,6 +126,12 @@ impl Resolver<'_> {
 		self.current_module = self.modules[&ScopedSym::new(parent, name)];
 		f(self);
 		self.current_module = parent;
+	}
+
+	fn with_self(&mut self, id: ast::NodeId, f: impl FnOnce(&mut Self)) {
+		let old = self.current_self.replace(id);
+		f(self);
+		self.current_self = old;
 	}
 }
 
@@ -148,16 +159,15 @@ impl LayerKind {
 
 impl Resolver<'_> {
 	fn resolve_path(&mut self, ns: Namespace, path: &ast::Path) {
-		// assert!(
-		// 	path.segments.iter().all(|s| s.generics.params.is_empty()),
-		// 	"{path:?}"
-		// );
-
 		let (base, rest) = path.segments.split_first().unwrap();
 
 		let partial_res = 'res: {
 			if base.name.sym == kw::SelfTy {
-				break 'res PartialRes::new_self(rest.len());
+				let Some(ref current_self) = self.current_self else {
+					todo!("{path:?}")
+				};
+				let self_id = self.node_id_to_def_id[current_self];
+				break 'res PartialRes::new_self(rest.len(), self_id);
 			}
 
 			// search local layers, if applicable
@@ -311,28 +321,36 @@ impl visit::Visitor for Resolver<'_> {
 
 			ast::ItemKind::Struct { generics, .. }
 			| ast::ItemKind::Enum { generics, .. }
-			| ast::ItemKind::TypeAlias(TypeAlias { generics, .. }) => self.with_layer(
-				LayerKind::Generics,
-				generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
-				|this| visit::visit_item(this, item),
-			),
+			| ast::ItemKind::TypeAlias(TypeAlias { generics, .. }) => {
+				self.with_self(*id, |this| {
+					this.with_layer(
+						LayerKind::Generics,
+						generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
+						|this| visit::visit_item(this, item),
+					);
+				});
+			}
 
 			ast::ItemKind::Trait { generics, .. } => {
 				// TODO: `Self` points to the type of the implementor
 				// e.g. `trait Add<Rhs = Self> { ... }`, `Self` is `uint` in `for uint impl Add { ... }`
-				self.with_layer(
-					LayerKind::Generics,
-					generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
-					|this| visit::visit_item(this, item),
-				);
+				self.with_self(*id, |this| {
+					this.with_layer(
+						LayerKind::Generics,
+						generics.idents.iter().map(|g| (g.name.sym, g.id)).collect(),
+						|this| visit::visit_item(this, item),
+					);
+				});
 			}
 			ast::ItemKind::TraitImpl { type_, trait_, .. } => {
 				// TODO: `Self` points to the type of the implementor
 				// e.g. `for Type<A> impl Foo where A: Alloc` ⇒ `Self = Type<A> where A: Alloc`
 
-				self.resolve_path(Namespace::Type, trait_);
+				self.with_self(*id, |this| {
+					this.resolve_path(Namespace::Type, trait_);
 
-				visit::visit_item(self, item);
+					visit::visit_item(this, item);
+				});
 			}
 
 			ast::ItemKind::ExternImport { .. } | ast::ItemKind::ForeignMod { .. } => {

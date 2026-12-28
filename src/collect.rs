@@ -287,7 +287,7 @@ impl visit::Visitor for Collector<'_> {
 			if let Some(parsed_attr) = try_parse_attr::<RegisterLangItem>(self.scx, attr) {
 				match parsed_attr {
 					Ok(RegisterLangItem { lang_item }) => {
-						self.register_lang_item(lang_item, def_id)
+						self.register_lang_item(lang_item, def_id);
 					}
 					Err(diag) => self.scx.dcx().emit(&diag),
 				}

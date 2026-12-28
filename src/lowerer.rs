@@ -408,7 +408,7 @@ impl Lowerer<'_> {
 						segment: segments.last().unwrap().lower(self),
 					}
 				}
-				Res::SelfTy => {
+				Res::SelfTy(def_id) => {
 					assert_eq!(partial_res.unresolved_segments, 1);
 					hir::QualifiedPath::TypeRelative {
 						def_id: self.current_self.unwrap(),

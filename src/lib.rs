@@ -31,5 +31,3 @@ macro_rules! bug {
 		panic!("ICE: {}", format_args!($msg))
 	};
 }
-
-mod hello {}

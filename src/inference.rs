@@ -134,7 +134,7 @@ mod visit_ty {
 			InferExprTy::Struct(struct_) => LateTy::Struct(visit_struct(ctx, struct_)),
 			InferExprTy::Enum(enum_) => LateTy::Enum(visit_enum(ctx, enum_)),
 
-			InferExprTy::Ref(no_ref) => match *no_ref {},
+			InferExprTy::Ref(no_ref) => match no_ref.0 {},
 			InferExprTy::Infer(infer) => {
 				if let Some(ty) = ctx.infer_map.get(&infer.tvid) {
 					(*visit_ty(ctx, &ty.clone())).clone()
@@ -264,7 +264,7 @@ impl Inferer<'_> {
 				hir::QualifiedPath::Resolved(path) => match path.res {
 					Res::Def(def_id) => self.type_env[&def_id].as_infer(),
 					Res::Local(id) => todo!("no generics rn"),
-					Res::SelfTy => todo!(),
+					Res::SelfTy(def_id) => self.type_env[&def_id].as_infer(), // TODO
 					Res::Error => todo!(),
 				},
 				hir::QualifiedPath::TypeRelative { def_id, segment } => todo!(),
@@ -290,15 +290,15 @@ impl Inferer<'_> {
 					TyKind::Error
 				}
 			}
-			Res::Local(hir_id) => {
-				if let Some(ty) = self.local_env.get(&hir_id) {
+			Res::Local(local_id) => {
+				if let Some(ty) = self.local_env.get(&local_id) {
 					// search in the locals defined, respecting shadowing
 					ty.deref().clone()
 				} else {
 					todo!()
 				}
 			}
-			Res::SelfTy => todo!(),
+			Res::SelfTy(def_id) => todo!(),
 			Res::Error => todo!(),
 		}
 	}
